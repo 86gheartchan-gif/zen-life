@@ -27,6 +27,17 @@ button{font:inherit;cursor:pointer}
 .tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .tbl th{background:#efe7d6;position:sticky;top:0}
 .cnt{margin-left:10px;font-size:15px;opacity:.7}
+.hubhead{position:relative}
+.chatbtn{position:absolute;right:0;top:2px;margin:0;padding:2px 6px;border:0;background:transparent;color:var(--sub);display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.chatbtn .ci{font-size:26px}
+.chatbtn .cl{font-size:12px}
+.chatbtn .dot{top:0;right:2px;width:12px;height:12px}
+.boardbtn{text-align:left;padding:10px 16px;margin:8px 0}
+.boardbtn .bdesc{display:block;font-size:14px;opacity:.7;margin-top:0}
+.boardbtn .cnt{display:block;margin:2px 0 0;font-size:14px}
+.trow{cursor:pointer}
+.newtag{color:#d4472f;font-weight:bold}
+.post.mine{background:#f1f6ef}
 .btn{position:relative;display:block;width:100%;padding:16px;margin:10px 0;border:0;border-radius:14px;background:var(--main);color:#fff;font-size:20px}
 .btn:active{background:var(--main2)}
 .btn.big{padding:34px 16px;font-size:28px;border-radius:20px;margin-top:40px}
@@ -120,7 +131,7 @@ function relogin() { try { liff.logout(); } catch (e) {} liff.login({ redirectUr
 let READY = null;                                   // 登入完成才呼叫後台
 const READS = new Set(['getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
   'getMyMilestones', 'getMilestonesSharedWithMe', 'listShareablePeople', 'listGuide', 'getSharedWithMe', 'getNewcomers', 'discussionEntry',
-  'listThreads', 'getThread', 'listMembersForInvite', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
+  'listBoards', 'listBoardThreads', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
   'myQuestions', 'receivedQuestions', 'getQuestion', 'questionBadge', 'getStreak', 'listMembers', 'getClassList', 'listJoinRequests',
   'pendingJoins', 'getAttendanceStatus']);
 const RC = new Map(), RTTL = 45000;
@@ -235,10 +246,10 @@ async function hub() {
   const r = await apiMulti([['discussionEntry'], ['questionBadge']].concat(adm ? [['pendingMakeups'], ['pendingJoins']] : []));
   const entry = r[0] || false, badge = r[1] || 0, pend = adm ? (r[2] || 0) + (r[3] || 0) : 0;
   const big = (text, fn, dot) => h('button', { class: 'btn3d mid', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
-  const tile = (text, fn) => h('button', { class: 'tile', onclick: fn }, text);
+  const tile = (text, fn, dot) => h('button', { class: 'tile', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
   const small = [tile('公告', () => go(announce)), tile('會館行事曆', () => go(calendar)), tile('我的紀錄', () => go(myrec))];
-  if (entry) small.push(tile('組長交流討論區', () => go(discuss)));
-  const nodes = [h('h1', null, '禪修生活'),
+  const chat = entry ? h('button', { class: 'chatbtn', onclick: () => go(discuss), 'aria-label': '討論區' }, h('span', { class: 'ci' }, '💬'), h('span', { class: 'cl' }, '討論區'), entry.unread > 0 ? h('span', { class: 'dot' }) : null) : null;
+  const nodes = [h('div', { class: 'hubhead' }, h('h1', null, '禪修生活'), chat),
     big('每日一禪定', () => go(chooseSit)),
     big('每週上課', () => go(classes)),
     big('禪修感受或提問', () => go(ask), badge > 0),
@@ -304,7 +315,8 @@ async function classes(leaveMsg) {
   const mine = mySessions();
   if (!mine.length) {
     barMode = 'both';
-    return show(h('h1', null, '每週上課'), h('div', { class: 'card center' }, '還沒有設定您的班，請聯絡會館'), callBtn());
+    return show(h('h1', null, '每週上課'), h('div', { class: 'card center' }, '還沒有設定您的班，可以先預約補課，或聯絡會館'),
+      btn('預約補課', () => go(makeupScreen)), callBtn());
   }
   const types = [...new Set(mine.map(c => c.type))];
   const makeup = CLASS_DEF.filter(c => types.includes(c.type) && !mine.includes(c));
@@ -739,8 +751,8 @@ async function adminMembers() {
       } }, '儲存身分');
       return h('div', { class: 'card' }, h('b', null, m.name), h('span', { class: 'tag' }, m.roles.join('、')),
         h('div', { class: 'muted' }, me ? '身分（不能修改自己的）' : '身分（可複選）'), rb, me ? null : saveRole,
-        m.roles.includes('師兄姐') ? [h('div', { class: 'muted' }, '分配組長'), sel, btn('儲存組長', async () => { await api('assignLeader', m.email, sel.value); toast('已儲存'); }, 'small'),
-          h('div', { class: 'muted' }, '報名的班（沒勾 = 還沒設定，他會看到「請聯絡會館」；六個班都上就全部勾選）'), cb, btn('儲存班別', async () => { await api('setMemberClasses', m.email, picked(cb, 'mc')); toast('已儲存'); }, 'small')] : null);
+        m.roles.includes('師兄姐') ? [h('div', { class: 'muted' }, '分配組長'), sel, btn('儲存組長', async () => { await api('assignLeader', m.email, sel.value); toast('已儲存'); }, 'small')] : null,
+        h('div', { class: 'muted' }, '報名的班（沒勾 = 還沒設定，他會看到「請聯絡會館」；六個班都上就全部勾選）'), cb, btn('儲存班別', async () => { await api('setMemberClasses', m.email, picked(cb, 'mc')); toast('已儲存'); }, 'small'));
     }));
 }
 async function adminMakeups() {
@@ -805,32 +817,74 @@ async function adminQs() {
 
 // ───────── 組長交流討論區 ─────────
 async function discuss() {
-  show(backBtn(), h('h1', null, '組長交流討論區'), h('p', { class: 'sub' }, '讀取中…'));
-  const list = await api('listThreads');
-  const can = has('組長') || has('行政助理') || has('會館負責人');
-  show(backBtn(), h('h1', null, '組長交流討論區'),
-    can ? btn('發起新討論', () => go(newThread)) : null,
-    list.length ? list.map(t => h('div', { class: 'card' }, h('b', null, t.title), h('div', { class: 'muted' }, '參與：' + t.who.join('、') + '　' + t.count + ' 則'),
-      btn('進入', () => go(thread, t.id), 'small'))) : h('p', { class: 'sub' }, '目前沒有討論'));
+  show(h('h1', null, '討論區'), h('p', { class: 'sub' }, '讀取中…'));
+  const d = await api('listBoards');
+  show(h('h1', null, '討論區'), h('p', { class: 'sub' }, '選一個看板進去看看'),
+    d.boards.length ? d.boards.map(b => h('button', { class: 'btn ghost boardbtn', onclick: () => go(board, b.id) },
+      h('b', null, b.name), b.desc ? h('span', { class: 'bdesc' }, b.desc) : null,
+      h('span', { class: 'cnt' }, b.count + ' 個主題'), b.unread ? h('span', { class: 'dot' }) : null))
+      : h('p', { class: 'sub' }, '目前沒有可以進的看板'),
+    d.canManage ? btn('管理看板', () => go(boardAdmin), 'ghost') : null);
 }
-async function newThread() {
-  show(backBtn(), h('h1', null, '發起討論'), h('p', { class: 'sub' }, '讀取中…'));
-  const members = await api('listMembersForInvite');
-  const t = h('input', { type: 'text', placeholder: '主題' });
-  const tx = h('textarea', { placeholder: '想說的話' });
-  const roles = h('div', null, checks(['組長', '義工', '師兄姐', '會館負責人', '行政助理'], 'tr'));
-  const ppl = h('div', null, checks(members.map(m => ({ value: m.email, label: m.name })), 'tp'));
-  show(backBtn(), h('h1', null, '發起討論'), t, tx,
-    h('b', null, '邀請哪些身分？'), roles, h('b', null, '邀請指定的人'), ppl,
-    btn('建立', async () => { await api('createThread', t.value, tx.value, picked(roles, 'tr'), picked(ppl, 'tp')); toast('已發起討論'); stack.pop(); go(discuss); }));
+async function board(id, q, page) {
+  show(h('h1', null, '讀取中…'));
+  const d = await api('listBoardThreads', id, q || '', page || 1);
+  const sb = h('input', { type: 'text', placeholder: '搜尋主題標題', value: q || '' });
+  sb.onkeydown = e => { if (e.key === 'Enter') board(id, sb.value.trim(), 1); };
+  const rows = d.items.map(t => h('div', { class: 'card trow', onclick: () => go(thread, t.id) },
+    h('div', null, t.pinned ? h('span', { class: 'pin' }, '📌 ') : null, t.unread ? h('span', { class: 'newtag' }, '新　') : null, h('b', null, t.title)),
+    h('div', { class: 'muted' }, t.by + '　' + fmtMD(t.date) + '　回覆 ' + t.replies + '　最後：' + t.lastBy + ' ' + fmtMD(t.lastDate))));
+  const pager = d.pages > 1 ? h('div', { class: 'row' },
+    d.page > 1 ? btn('上一頁', () => board(id, d.q, d.page - 1), 'small ghost') : null,
+    h('span', { class: 'sub', style: 'align-self:center;margin:0 8px' }, '第 ' + d.page + ' / ' + d.pages + ' 頁'),
+    d.page < d.pages ? btn('下一頁', () => board(id, d.q, d.page + 1), 'small ghost') : null) : null;
+  show(h('h1', null, d.board.name), d.board.desc ? h('p', { class: 'sub' }, d.board.desc) : null,
+    d.board.canPost ? btn('發表新主題', () => go(newThread, id)) : null,
+    h('div', { class: 'row' }, sb, btn('搜尋', () => board(id, sb.value.trim(), 1), 'small')),
+    d.q ? h('p', { class: 'sub' }, '搜尋「' + d.q + '」：' + d.total + ' 個主題') : null,
+    rows.length ? rows : h('p', { class: 'sub' }, d.q ? '找不到符合的主題' : '還沒有主題，來發表第一篇吧'), pager);
 }
-async function thread(id) {
-  show(backBtn(), h('h1', null, '討論'), h('p', { class: 'sub' }, '讀取中…'));
+function newThread(boardId) {
+  const t = h('input', { type: 'text', placeholder: '主題（60 字以內）', maxlength: '60' });
+  const tx = h('textarea', { placeholder: '想說的話', rows: '7' });
+  show(h('h1', null, '發表新主題'), t, tx,
+    btn('發表', async () => { if (!t.value.trim() || !tx.value.trim()) return toast('請填寫主題和內容'); await api('createThread', boardId, t.value, tx.value); toast('已發表'); back(); }));
+}
+async function thread(id, toEnd) {
+  show(h('h1', null, '讀取中…'));
   const t = await api('getThread', id);
-  const ta = h('textarea', { placeholder: '回覆' });
-  show(backBtn(), h('h1', null, t.title),
-    t.posts.map(p => h('div', { class: 'card' }, h('div', { class: 'muted' }, p.who + '　' + p.date), h('div', { style: 'white-space:pre-wrap' }, p.text))),
-    ta, btn('送出', async () => { if (!ta.value.trim()) return; await api('replyThread', id, ta.value.trim()); toast('已送出回覆'); thread(id); }));
+  const ta = h('textarea', { placeholder: '回覆', rows: '4' });
+  let ask = false;
+  const del = h('button', { class: 'btn warn small', onclick: () => {
+    if (!ask) { ask = true; del.textContent = '確定刪除？連回覆一起刪掉，無法復原。再按一次'; return; }
+    return api('deleteThread', id).then(() => { toast('已刪除主題'); back(); });
+  } }, '刪除這個主題');
+  show(h('div', { class: 'muted', style: 'text-align:center' }, t.boardName), h('h1', null, t.title), t.pinned ? h('p', { class: 'sub' }, '📌 置頂') : null,
+    t.posts.map(p => h('div', { class: 'card post' + (p.mine ? ' mine' : '') }, h('div', { class: 'muted' }, p.floor + ' 樓　' + p.who + '　' + p.date), h('div', { style: 'white-space:pre-wrap' }, p.text))),
+    ta, btn('送出回覆', async () => { if (!ta.value.trim()) return toast('請輸入回覆'); await api('replyThread', id, ta.value.trim()); toast('已送出回覆'); thread(id, true); }),
+    t.canPin ? [btn(t.pinned ? '取消置頂' : '置頂這個主題', async () => { await api('pinThread', id, !t.pinned); toast(t.pinned ? '已取消置頂' : '已置頂'); thread(id); }, 'ghost small'), del] : null);
+  if (toEnd) window.scrollTo(0, document.body.scrollHeight);
+}
+async function boardAdmin() {
+  const d = await api('listBoards');
+  show(h('h1', null, '管理看板'), h('p', { class: 'sub' }, '可以新增、改名、改哪些身分能進'),
+    btn('新增看板', () => go(boardEdit, null)),
+    d.boards.filter(b => b.id !== 'legacy').map(b => h('div', { class: 'card' }, h('b', null, b.name), h('div', { class: 'muted' }, '可進：' + b.roles.join('、') + '　' + b.count + ' 個主題'),
+      btn('修改', () => go(boardEdit, b), 'small ghost'))));
+}
+function boardEdit(b) {
+  const nm = h('input', { type: 'text', placeholder: '看板名稱（20 字以內）', maxlength: '20', value: b ? b.name : '' });
+  const ds = h('input', { type: 'text', placeholder: '簡短說明（可以不寫）', value: b ? b.desc : '' });
+  const rb = h('div', null, checks(['師兄姐', '組長', '義工', '會館負責人', '行政助理'], 'br'));
+  rb.querySelectorAll('input').forEach(i => { i.checked = b ? b.roles.includes(i.value) : false; });
+  let ask = false;
+  const del = h('button', { class: 'btn warn small', onclick: () => {
+    if (!ask) { ask = true; del.textContent = '確定刪除這個看板？再按一次'; return; }
+    return api('deleteBoard', b.id).then(() => { toast('已刪除看板'); back(); });
+  } }, '刪除看板');
+  show(h('h1', null, b ? '修改看板' : '新增看板'), nm, ds, h('div', { class: 'muted' }, '哪些身分可以進這個看板（可以看、也可以發文回覆）'), rb,
+    btn('儲存', async () => { await api('saveBoard', b ? b.id : '', nm.value, ds.value, picked(rb, 'br')); toast('已儲存'); back(); }),
+    b ? [del, h('p', { class: 'sub' }, '看板裡還有主題時不能刪除，要先到看板裡刪掉主題。')] : null);
 }
 
 // ───────── 啟動 ─────────
@@ -841,8 +895,8 @@ function joinScreen(m) {
       btn('我已經被核准了，重新進入', () => location.reload()), h('div', { style: 'margin-top:16px' }, callLink()));
     return;
   }
-  const nm = h('input', { type: 'text', placeholder: '請輸入您的姓名', maxlength: 30 });
-  show(h('h1', null, '歡迎'), h('p', { class: 'sub' }, '第一次使用，請輸入您的姓名，送出後等行政助理核准。'), nm,
+  const nm = h('input', { type: 'text', placeholder: '請輸入您的姓名（本名）', maxlength: 30 });
+  show(h('h1', null, '歡迎'), h('p', { class: 'sub' }, '第一次使用，請輸入您的姓名（本名），送出後等行政助理核准。'), nm,
     btn('送出', async () => { if (!nm.value.trim()) return toast('請先輸入姓名'); await api('requestJoin', nm.value.trim()); joinScreen({ pending: true }); }),
     h('div', { style: 'margin-top:16px' }, callLink()));
 }
