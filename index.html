@@ -400,11 +400,20 @@ function sitting(min) {
 function go2finished(min, ok) {
   stack.length = 1; stack.push(() => hub());
   const ta = h('textarea', { placeholder: '寫下今天的感受（可以不寫）' });
-  const saved = h('p', { class: 'center muted' });
+  const box = h('div', null);
+  const sv = btn('儲存感受', async () => {
+    if (!ta.value.trim()) return toast('還沒有寫內容');
+    sv.disabled = true; sv.textContent = '儲存中…';
+    try { await api('saveRecord', '感想', ta.value.trim()); }
+    catch (e) { sv.disabled = false; sv.textContent = '儲存感受'; return; }
+    box.replaceChildren(h('div', { class: 'band done' }, '✓ 已儲存，謝謝您'));
+    toast('已儲存');
+  });
+  box.append(ta, sv);
   barMode = 'none';
   show(h('h1', null, ok ? '請下坐' : '沉澱自己'),
     h('p', { class: 'sub' }, ok ? '今天完整坐完了 ' + min + ' 分鐘，很好。' : '這次沒有計入連續天數，沒關係，隨時再來。'),
-    ok ? [ta, btn('儲存感受', async () => { if (!ta.value.trim()) return toast('還沒有寫內容'); await api('saveRecord', '感想', ta.value.trim()); saved.textContent = '已儲存'; ta.value = ''; }), saved] : null,
+    ok ? box : null,
     btn('回到禪修生活', () => { stack.length = 0; go(hub); }, 'ghost'));
 }
 
