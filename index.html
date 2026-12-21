@@ -658,11 +658,11 @@ async function adminMakeups() {
   const list = await api('listMakeups');
   show(backBtn(), h('h1', null, '補課預約'),
     list.length ? list.map(x => {
-      const d = h('input', { type: 'date', value: x.date || x.wantDate }), tm = h('input', { type: 'text', placeholder: '時間，例如 14:00', value: x.time });
+      const d = weekdayDate(h('input', { type: 'date', min: todayStr(), value: x.date || x.wantDate })), tm = timeSelect(x.time || x.wantTime);
       return h('div', { class: 'card' }, h('b', null, x.name), h('span', { class: 'tag' }, x.status),
         h('div', null, '希望：' + fmtMD(x.wantDate) + ' ' + x.wantTime), x.note ? h('div', { class: 'muted' }, x.note) : null,
         h('div', { class: 'muted' }, '安排的日期與時間'), d, tm,
-        btn('確認安排', async () => { await api('confirmMakeup', x.id, d.value, tm.value); toast('已安排'); adminMakeups(); }, 'small'),
+        btn('確認安排', async () => { if (!d.value || !tm.value) return toast('請選日期和開始時間'); await api('confirmMakeup', x.id, d.value, tm.value); toast('已安排，已記下'); adminMakeups(); }, 'small'),
         x.status === '已安排' ? btn('已完成補課', async () => { await api('completeMakeup', x.id); toast('已記錄上課'); adminMakeups(); }, 'small ghost') : null,
         btn('取消', async () => { await api('cancelMakeup', x.id); adminMakeups(); }, 'small ghost'));
     }) : h('p', { class: 'sub' }, '目前沒有等待安排的預約'));
