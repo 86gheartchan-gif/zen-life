@@ -27,6 +27,9 @@ button{font:inherit;cursor:pointer}
 .tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .tbl th{background:#efe7d6;position:sticky;top:0}
 .cnt{margin-left:10px;font-size:15px;opacity:.7}
+.chatbar{position:relative;display:flex;justify-content:space-between;align-items:center;width:100%;margin:8px 0 0;padding:9px 16px;font-size:18px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.chatbar .chev{color:var(--sub);font-size:16px}
+.chatbar .dot{top:50%;margin-top:-8px;right:auto;left:6px;width:12px;height:12px;margin-top:-6px}
 .hubhead{position:relative}
 .chatbtn{position:absolute;right:0;top:2px;margin:0;padding:2px 6px;border:0;background:transparent;color:var(--sub);display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .chatbtn .ci{font-size:26px}
@@ -248,12 +251,12 @@ async function hub() {
   const big = (text, fn, dot) => h('button', { class: 'btn3d mid', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
   const tile = (text, fn, dot) => h('button', { class: 'tile', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
   const small = [tile('公告', () => go(announce)), tile('會館行事曆', () => go(calendar)), tile('我的紀錄', () => go(myrec))];
-  const chat = entry ? h('button', { class: 'chatbtn', onclick: () => go(discuss), 'aria-label': '討論區' }, h('span', { class: 'ci' }, '💬'), h('span', { class: 'cl' }, '討論區'), entry.unread > 0 ? h('span', { class: 'dot' }) : null) : null;
-  const nodes = [h('div', { class: 'hubhead' }, h('h1', null, '禪修生活'), chat),
+  const chat = entry ? h('button', { class: 'chatbar', onclick: () => go(discuss) }, h('span', null, '💬 討論區'), h('span', { class: 'chev' }, entry.unread > 0 ? '有新留言 ›' : '›'), entry.unread > 0 ? h('span', { class: 'dot' }) : null) : null;
+  const nodes = [h('h1', null, '禪修生活'),
     big('每日一禪定', () => go(chooseSit)),
     big('每週上課', () => go(classes)),
     big('禪修感受或提問', () => go(ask), badge > 0),
-    h('div', { class: 'row', style: 'margin-top:8px' }, small)];
+    h('div', { class: 'row', style: 'margin-top:8px' }, small), chat];
   const mg = [];
   if (has('組長') || has('會館負責人') || has('行政助理')) mg.push(btn('收到的提問', () => go(received)));
   if (has('組長')) mg.push(btn('組長：我的師兄姐', () => go(careScreen, '組長')));
@@ -869,12 +872,12 @@ async function boardAdmin() {
   const d = await api('listBoards');
   show(h('h1', null, '管理看板'), h('p', { class: 'sub' }, '可以新增、改名、改哪些身分能進'),
     btn('新增看板', () => go(boardEdit, null)),
-    d.boards.filter(b => b.id !== 'legacy').map(b => h('div', { class: 'card' }, h('b', null, b.name), h('div', { class: 'muted' }, '可進：' + b.roles.join('、') + '　' + b.count + ' 個主題'),
+    d.boards.filter(b => b.id !== 'legacy').map(b => h('div', { class: 'card' }, h('b', null, b.name), b.desc ? h('div', null, b.desc) : h('div', { class: 'muted' }, '（沒有說明）'), h('div', { class: 'muted' }, '可進：' + b.roles.join('、') + '　' + b.count + ' 個主題'),
       btn('修改', () => go(boardEdit, b), 'small ghost'))));
 }
 function boardEdit(b) {
   const nm = h('input', { type: 'text', placeholder: '看板名稱（20 字以內）', maxlength: '20', value: b ? b.name : '' });
-  const ds = h('input', { type: 'text', placeholder: '簡短說明（可以不寫）', value: b ? b.desc : '' });
+  const ds = h('input', { type: 'text', placeholder: '簡短說明（可以不寫）', maxlength: '60', value: b ? b.desc : '' });
   const rb = h('div', null, checks(['師兄姐', '組長', '義工', '會館負責人', '行政助理'], 'br'));
   rb.querySelectorAll('input').forEach(i => { i.checked = b ? b.roles.includes(i.value) : false; });
   let ask = false;
@@ -882,7 +885,7 @@ function boardEdit(b) {
     if (!ask) { ask = true; del.textContent = '確定刪除這個看板？再按一次'; return; }
     return api('deleteBoard', b.id).then(() => { toast('已刪除看板'); back(); });
   } }, '刪除看板');
-  show(h('h1', null, b ? '修改看板' : '新增看板'), nm, ds, h('div', { class: 'muted' }, '哪些身分可以進這個看板（可以看、也可以發文回覆）'), rb,
+  show(h('h1', null, b ? '修改看板' : '新增看板'), h('div', { class: 'muted' }, '看板名稱'), nm, h('div', { class: 'muted' }, '看板說明（會顯示在看板名稱下面，可以隨時修改，也可以清空）'), ds, h('div', { class: 'muted' }, '哪些身分可以進這個看板（可以看、也可以發文回覆）'), rb,
     btn('儲存', async () => { await api('saveBoard', b ? b.id : '', nm.value, ds.value, picked(rb, 'br')); toast('已儲存'); back(); }),
     b ? [del, h('p', { class: 'sub' }, '看板裡還有主題時不能刪除，要先到看板裡刪掉主題。')] : null);
 }
