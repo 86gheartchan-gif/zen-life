@@ -2,8 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <base target="_top">
-<link rel="preconnect" href="https://script.google.com">
-<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://wtvomppctjhovvgewplh.supabase.co">
 <link rel="preconnect" href="https://api.line.me">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <meta charset="utf-8">
@@ -103,7 +102,7 @@ function show(...nodes) {
 }
 function toast(msg) { const ok = /^(已|謝謝|✓)/.test(msg); const t = h('div', { class: 'toast' + (ok ? ' ok' : '') }, (ok && !msg.startsWith('✓') ? '✓ ' : '') + msg); document.body.append(t); setTimeout(() => t.remove(), ok ? 2600 : 3600); }
 // 設定：部署時由我填好（LIFF_ID＝LINE 的 LIFF 編號，API_URL＝Google 後台網址）
-const CONFIG = { LIFF_ID: '2013325493-7zfSjnAo', API_URL: 'https://script.google.com/macros/s/AKfycbyuBqlbrw9tTGzsb0zmCXSg6MnzcDWrhyihMkFtB0L2AM8Qp1wxKint6NxvBBStXwUQVw/exec' };
+const CONFIG = { LIFF_ID: '2013325493-7zfSjnAo', API_URL: 'https://wtvomppctjhovvgewplh.supabase.co/functions/v1/rapid-function' };
 let ID_TOKEN = '';
 async function lineLogin() {
   if (!CONFIG.LIFF_ID) return;                       // 沒設定＝舊的 Google 版本
