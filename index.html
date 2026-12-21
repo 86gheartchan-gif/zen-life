@@ -2,6 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <base target="_top">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://api.line.me">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -107,21 +110,55 @@ async function lineLogin() {
   ID_TOKEN = liff.getIDToken() || '';
 }
 function relogin() { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
-async function api(name, ...args) {
-  if (!CONFIG.API_URL) {
-    return new Promise((ok, no) => {
-      google.script.run.withSuccessHandler(ok).withFailureHandler(e => { toast(e.message || '發生問題，請稍後再試'); no(e); })[name](...args);
-    });
-  }
+// ───────── 呼叫後台（讀取類的結果先記在手機上 45 秒，再按一次就是秒開；只要有寫入就全部清掉）─────────
+let READY = null;                                   // 登入完成才呼叫後台
+const READS = new Set(['getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
+  'getMyMilestones', 'getMilestonesSharedWithMe', 'listShareablePeople', 'listGuide', 'getSharedWithMe', 'getNewcomers', 'discussionEntry',
+  'listThreads', 'getThread', 'listMembersForInvite', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
+  'myQuestions', 'receivedQuestions', 'getQuestion', 'questionBadge', 'getStreak', 'listMembers', 'getClassList', 'listJoinRequests',
+  'pendingJoins', 'getAttendanceStatus']);
+const RC = new Map(), RTTL = 45000;
+const rkey = (n, a) => n + '|' + JSON.stringify(a);
+function cget(k) { const e = RC.get(k); return e && Date.now() - e.t < RTTL ? JSON.parse(e.v) : undefined; }
+function cput(k, d) { RC.set(k, { t: Date.now(), v: JSON.stringify(d === undefined ? null : d) }); }
+async function post(body) {
+  if (READY) await READY;
   let r;
   try {
-    const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify({ fn: name, args, token: ID_TOKEN }) });   // 不加標頭，避免瀏覽器的預檢請求
+    const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ token: ID_TOKEN }, body)) });   // 不加標頭，避免瀏覽器的預檢請求
     r = await res.json();
   } catch (e) { toast('網路不穩，請稍後再試'); throw e; }
   if (r.ok) return r.data;
   if (r.code === 'TOKEN') return relogin();
   toast(r.error || '發生問題，請稍後再試');
   throw new Error(r.error);
+}
+async function api(name, ...args) {
+  if (!CONFIG.API_URL) {
+    return new Promise((ok, no) => {
+      google.script.run.withSuccessHandler(ok).withFailureHandler(e => { toast(e.message || '發生問題，請稍後再試'); no(e); })[name](...args);
+    });
+  }
+  if (READS.has(name)) {
+    const k = rkey(name, args), c = cget(k);
+    if (c !== undefined) return c;
+    const d = await post({ fn: name, args });
+    cput(k, d);
+    return d;
+  }
+  RC.clear();                                       // 有寫入：之前記的全部作廢
+  try { return await post({ fn: name, args }); } finally { RC.clear(); }
+}
+// 一次問好幾個讀取（只送一個請求）；失敗的那項回傳 undefined
+async function apiMulti(calls) {
+  if (!CONFIG.API_URL) return Promise.all(calls.map(c => api(...c).catch(() => undefined)));
+  const out = new Array(calls.length), need = [];
+  calls.forEach((c, i) => { const v = cget(rkey(c[0], c.slice(1))); if (v !== undefined) out[i] = v; else need.push(i); });
+  if (need.length) {
+    const r = await post({ fn: 'batch', args: [need.map(i => calls[i])] });
+    need.forEach((i, j) => { const x = r[j]; if (x && x.ok) { out[i] = x.data; cput(rkey(calls[i][0], calls[i].slice(1)), x.data); } });
+  }
+  return out;
 }
 let histOK = false;
 try { history.replaceState({ z: 0 }, ''); histOK = true; } catch (e) {}
@@ -151,7 +188,7 @@ const picked = (root, name) => [...root.querySelectorAll('input[name="' + name +
 const FONT_LEVELS = [{ name: '標準', zoom: 1 }, { name: '大', zoom: 1.25 }, { name: '特大', zoom: 1.5 }];
 function fontLv() { return ME && ME.font ? ME.font : 0; }
 function applyFont() { $app.style.zoom = FONT_LEVELS[fontLv()].zoom; }
-async function setFont(i) { ME.font = i; applyFont(); try { await api('setFontLevel', i); } catch (e) {} home(); }
+async function setFont(i) { ME.font = i; saveMe(); applyFont(); try { await api('setFontLevel', i); } catch (e) {} home(); }
 const PHONE = '02-2948-2688';
 function callBtn() { return h('a', { class: 'btn ghost', href: 'tel:' + PHONE.replace(/-/g, ''), style: 'text-align:center;text-decoration:none' }, '📞 聯絡會館　' + PHONE); }
 function callLink() { return h('a', { href: 'tel:' + PHONE.replace(/-/g, '') }, '📞 聯絡會館 ' + PHONE); }
@@ -175,7 +212,9 @@ function home() {
 
 // ───────── 禪修生活 ─────────
 async function hub() {
-  const [entry, badge, pend] = await Promise.all([api('discussionEntry').catch(() => false), api('questionBadge').catch(() => 0), has('行政助理') ? Promise.all([api('pendingMakeups').catch(() => 0), api('pendingJoins').catch(() => 0)]).then(a => a[0] + a[1]) : 0]);
+  const adm = has('行政助理');
+  const r = await apiMulti([['discussionEntry'], ['questionBadge']].concat(adm ? [['pendingMakeups'], ['pendingJoins']] : []));
+  const entry = r[0] || false, badge = r[1] || 0, pend = adm ? (r[2] || 0) + (r[3] || 0) : 0;
   const big = (text, fn, dot) => h('button', { class: 'btn3d mid', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
   const tile = (text, fn) => h('button', { class: 'tile', onclick: fn }, text);
   const small = [tile('公告', () => go(announce)), tile('會館行事曆', () => go(calendar)), tile('我的紀錄', () => go(myrec))];
@@ -756,15 +795,32 @@ function joinScreen(m) {
     btn('送出', async () => { if (!nm.value.trim()) return toast('請先輸入姓名'); await api('requestJoin', nm.value.trim()); joinScreen({ pending: true }); }),
     h('div', { style: 'margin-top:16px' }, callLink()));
 }
-show(h('h1', null, '南勢角禪宗印心會館'), h('p', { class: 'sub' }, '載入中…'));
+// 開啟時：這支手機上次記下的資料先顯示首頁（不用等），登入與讀取在背景進行
+function saveMe() { try { localStorage.setItem('zl_me', JSON.stringify(ME)); } catch (e) {} }
+let painted = false;
+try {
+  const c = JSON.parse(localStorage.getItem('zl_me') || 'null');
+  if (c && c.name && c.roles && CONFIG.API_URL) { ME = c; applyFont(); home(); painted = true; }
+} catch (e) {}
+if (!painted) show(h('h1', null, '南勢角禪宗印心會館'), h('p', { class: 'sub' }, '載入中…'));
 let bootStep = 'LINE 登入';
-lineLogin().then(() => { bootStep = '讀取資料'; return api('getMe'); }).then(m => {
-  ME = m; applyFont();
-  if (m.unbound) joinScreen(m);
-  else home();
-}).catch(e => show(h('p', { class: 'sub' }, '無法讀取，請重新開啟'),
-  h('p', { class: 'muted' }, '（' + bootStep + '：' + ((e && (e.message || e.code)) || String(e)) + '）'),
-  btn('重新整理', () => location.reload())));
+READY = lineLogin();
+READY.then(() => { bootStep = '讀取資料'; const more = painted && has('行政助理') ? [['pendingMakeups'], ['pendingJoins']] : []; return post({ fn: 'batch', args: [[['getMe'], ['discussionEntry'], ['questionBadge']].concat(more)] }).then(r => { r.more = more; return r; }); }).then(r => {
+  if (!r[0] || !r[0].ok) throw new Error((r[0] && r[0].error) || '讀取失敗');
+  const m = r[0].data;
+  if (r[1] && r[1].ok) cput(rkey('discussionEntry', []), r[1].data);
+  if (r[2] && r[2].ok) cput(rkey('questionBadge', []), r[2].data);
+  (r.more || []).forEach((c, i) => { if (r[3 + i] && r[3 + i].ok) cput(rkey(c[0], []), r[3 + i].data); });
+  const before = JSON.stringify(ME);
+  if (m.unbound) { try { localStorage.removeItem('zl_me'); } catch (e) {} ME = m; applyFont(); joinScreen(m); return; }
+  ME = m; applyFont(); saveMe();
+  if (!painted || (!stack.length && before !== JSON.stringify(ME))) home();
+}).catch(e => {
+  if (painted) return toast('網路不穩，資料可能不是最新的');
+  show(h('p', { class: 'sub' }, '無法讀取，請重新開啟'),
+    h('p', { class: 'muted' }, '（' + bootStep + '：' + ((e && (e.message || e.code)) || String(e)) + '）'),
+    btn('重新整理', () => location.reload()));
+});
 </script>
 </body>
 </html>
