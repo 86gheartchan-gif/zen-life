@@ -730,11 +730,12 @@ async function adminMembers() {
   const joins = await api('listJoinRequests').catch(() => []);
   show(backBtn(), h('h1', null, '成員'),
     joins.length ? h('div', { class: 'card' }, h('b', null, '等待加入（' + joins.length + '）'), h('div', { class: 'muted' }, '核對是不是會館的師兄姐，再按「核准」。核准後可以在下面設定身分和班別。'),
-      joins.map(j => h('div', { style: 'border-top:1px solid var(--line);padding-top:8px;margin-top:8px' },
-        h('b', null, j.name), h('span', { class: 'muted' }, '　LINE 名稱：' + j.lineName + '　' + j.date),
+      joins.map(j => { const jn = h('input', { type: 'text', value: j.name, maxlength: 30, placeholder: '姓名（可以直接改成本名）' }); return h('div', { style: 'border-top:1px solid var(--line);padding-top:8px;margin-top:8px' },
+        h('div', { class: 'muted' }, 'LINE 名稱：' + j.lineName + '　' + j.date), jn,
         h('div', { class: 'row' },
-          btn('核准', async () => { await api('approveJoin', j.id); toast('已核准'); adminMembers(); }, 'small'),
-          btn('不通過', async () => { await api('rejectJoin', j.id); toast('已設為不通過'); adminMembers(); }, 'small ghost'))))) : h('p', { class: 'muted' }, '目前沒有等待加入的人'),
+          btn('核准', async () => { const nn = jn.value.trim(); if (!nn) return toast('姓名不能空白'); if (nn !== j.name) await api('setJoinName', j.id, nn); await api('approveJoin', j.id); toast('已核准'); adminMembers(); }, 'small'),
+          btn('不通過', async () => { await api('rejectJoin', j.id); toast('已設為不通過'); adminMembers(); }, 'small ghost')));
+      })) : h('p', { class: 'muted' }, '目前沒有等待加入的人'),
     ms.map(m => {
       const sel = h('select', null, h('option', { value: '' }, '（暫無組長）'), leaders.map(l => h('option', { value: l.email }, l.name)));
       sel.value = m.leader;
@@ -752,7 +753,9 @@ async function adminMembers() {
         if (admin && !ask) { ask = true; saveRole.textContent = now.includes('行政助理') ? '確定？他將能看到所有人的資料，再按一次' : '確定收回行政助理身分？再按一次'; saveRole.classList.add('warn'); return; }
         await api('setMemberRoles', m.email, now); toast('已儲存，他重新打開 app 就會生效'); adminMembers();
       } }, '儲存身分');
+      const mn = h('input', { type: 'text', value: m.name, maxlength: 30 });
       return h('div', { class: 'card' }, h('b', null, m.name), h('span', { class: 'tag' }, m.roles.join('、')),
+        h('div', { class: 'muted' }, '姓名（可以改成本名）'), mn, btn('儲存姓名', async () => { if (!mn.value.trim()) return toast('姓名不能空白'); await api('setMemberName', m.email, mn.value.trim()); toast('已儲存姓名'); adminMembers(); }, 'small'),
         h('div', { class: 'muted' }, me ? '身分（不能修改自己的）' : '身分（可複選）'), rb, me ? null : saveRole,
         m.roles.includes('師兄姐') ? [h('div', { class: 'muted' }, '分配組長'), sel, btn('儲存組長', async () => { await api('assignLeader', m.email, sel.value); toast('已儲存'); }, 'small')] : null,
         h('div', { class: 'muted' }, '報名的班（沒勾 = 還沒設定，他會看到「請聯絡會館」；六個班都上就全部勾選）'), cb, btn('儲存班別', async () => { await api('setMemberClasses', m.email, picked(cb, 'mc')); toast('已儲存'); }, 'small'));
