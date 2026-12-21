@@ -35,6 +35,13 @@ button{font:inherit;cursor:pointer}
 .chatbtn .ci{font-size:26px}
 .chatbtn .cl{font-size:12px}
 .chatbtn .dot{top:0;right:2px;width:12px;height:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.fchip{margin:0;padding:6px 12px;font-size:16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink)}
+.fchip.on{background:var(--main);color:#fff;border-color:var(--main)}
+.mrow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:10px 12px;margin:6px 0 0;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+.mrow.open{background:#eef3ec}
+.mrow .chev{margin-left:auto;color:var(--sub);font-size:14px}
+.mdetail{margin-top:4px}
 .boardbtn{text-align:left;padding:10px 16px;margin:8px 0}
 .boardbtn .bdesc{display:block;font-size:14px;opacity:.7;margin-top:0}
 .boardbtn .cnt{display:block;margin:2px 0 0;font-size:14px}
@@ -662,7 +669,7 @@ async function admin() {
   const [pend, joins] = await Promise.all([api('pendingMakeups').catch(() => 0), api('pendingJoins').catch(() => 0)]);
   show(h('h1', null, '行政助理'),
     btn('發布公告', () => go(adminAnn)), btn('新增行事曆', () => go(adminCal)), btn('行事曆圖卡', () => go(adminCard)),
-    badgeBtn('成員與分配組長', () => go(adminMembers), joins),
+    badgeBtn('成員與分配組長', () => { MS = { q: '', f: '全部', p: 1, open: '' }; go(adminMembers); }, joins),
     badgeBtn('補課預約', () => go(adminMakeups), pend), btn('請假名單', () => go(adminLeaves)),
     btn('資料查看與匯出', () => go(dataHome), 'ghost'), btn('幫忙點名', () => go(markScreen, ''), 'ghost'), btn('看組長畫面', () => go(careScreen, '組長'), 'ghost'));
 }
@@ -672,13 +679,73 @@ async function dataHome() {
   show(h('h1', null, '資料查看'), h('p', { class: 'sub' }, '點下面的項目查看。感想、提問、討論等個人內容不在這裡。'),
     list.map(x => h('button', { class: 'btn ghost', onclick: () => go(dataSheet, x.name) }, x.name, h('span', { class: 'cnt' }, x.count + ' 筆'))),
     h('h2', null, '匯出'),
-    btn('下載成 Excel 檔', async () => {
-      const code = await api('adminExportCode');
-      const url = CONFIG.API_URL + '?export=' + encodeURIComponent(code);
-      toast('已準備好，會開啟瀏覽器下載');
-      setTimeout(() => { try { if (window.liff && liff.isInClient && liff.isInClient()) liff.openWindow({ url, external: true }); else window.open(url, '_blank'); } catch (e) { location.href = url; } }, 600);
-    }),
+    btn('下載成 Excel 檔', () => openExport('data')),
     h('p', { class: 'sub' }, '下載連結只有 3 分鐘、只能用一次。若沒有自動下載，請回來再按一次。'));
+}
+// ───────── Excel 匯出匯入（成員、行事曆）─────────
+async function openExport(kind) {
+  const code = await api('adminExportCode', kind);
+  const url = CONFIG.API_URL + '?export=' + encodeURIComponent(code);
+  toast('已準備好，會開啟瀏覽器下載');
+  setTimeout(() => { try { if (window.liff && liff.isInClient && liff.isInClient()) liff.openWindow({ url, external: true }); else window.open(url, '_blank'); } catch (e) { location.href = url; } }, 600);
+}
+const IMPORTS = {
+  members: { title: '匯入成員', fn: 'importMembers', sheet: '成員', cols: ['代碼', '姓名', '身分', '組長', '報名的班'], what: '成員',
+    tip: '1. 先按「下載成員 Excel」。\n2. 在 Excel 裡修改姓名、身分、組長、報名的班（「代碼」不要動），存檔。\n3. 在下面選剛剛存好的檔案，會先顯示預覽，確認後才會真的更新。' },
+  calendar: { title: '匯入行事曆', fn: 'importCalendar', sheet: '行事曆', cols: ['代碼', '標題', '日期', '時間', '類型', '通知對象'], what: '活動',
+    tip: '1. 先按「下載行事曆 Excel」。\n2. 修改舊活動請保留「代碼」；要新增活動，代碼留空。存檔。\n3. 在下面選剛剛存好的檔案，會先顯示預覽，確認後才會真的更新。\n新增的活動不會立刻推播，只會在活動當天早上提醒。' }
+};
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload = () => ok(window.XLSX); sc.onerror = () => no(new Error('無法載入讀取 Excel 的工具，請檢查網路後再試'));
+    document.head.append(sc);
+  });
+}
+function importScreen(kind) {
+  const c = IMPORTS[kind];
+  const file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv' });
+  const out = h('div');
+  file.onchange = async () => {
+    const f = file.files[0]; if (!f) return;
+    out.replaceChildren(h('p', { class: 'sub' }, '讀取中…'));
+    try {
+      const X = await loadXlsx();
+      const wb = X.read(await f.arrayBuffer(), { type: 'array', cellNF: true });
+      const ws = wb.Sheets[c.sheet] || wb.Sheets[wb.SheetNames[0]];
+      for (const k in ws) {      // Excel 的日期、時間格子：統一轉成 2026-12-31 和 19:30
+        const cell = ws[k];
+        if (k[0] !== '!' && cell && cell.t === 'n' && cell.z && X.SSF.is_date(cell.z)) { cell.z = cell.v < 1 ? 'hh:mm' : 'yyyy-mm-dd'; delete cell.w; }
+      }
+      const raw = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+      const head = (raw[0] || []).map(x => String(x).trim());
+      const miss = c.cols.filter(k => !head.includes(k));
+      if (miss.length) { out.replaceChildren(h('div', { class: 'card' }, '找不到欄位：' + miss.join('、') + '。請用下載的檔案，不要改欄位名稱，也不要刪欄位。')); return; }
+      const rows = raw.slice(1).map((r, i) => { const o = { 列: i + 2 }; head.forEach((k, j) => { if (c.cols.includes(k)) o[k] = String(r[j] == null ? '' : r[j]).trim(); }); return o; })
+        .filter(o => c.cols.some(k => o[k]));
+      if (!rows.length) { out.replaceChildren(h('div', { class: 'card' }, '檔案裡沒有資料')); return; }
+      const pv = await api(c.fn, rows, false);
+      showImportPreview(out, c, rows, pv);
+    } catch (e) { out.replaceChildren(h('div', { class: 'card' }, '讀取失敗：' + ((e && e.message) || '請確認是 Excel 檔'))); }
+  };
+  show(h('h1', null, c.title), h('div', { class: 'card', style: 'white-space:pre-wrap' }, c.tip), h('div', { class: 'muted' }, '選擇 Excel 檔'), file, out);
+}
+function showImportPreview(out, c, rows, pv) {
+  const CAP = 60;
+  const sum = h('div', { class: 'card' }, h('b', null, '預覽（還沒有真的更新）'),
+    h('div', null, '檔案共 ' + pv.total + ' 列：會更新 ' + pv.changes.length + ' 筆，沒有變動 ' + pv.same + ' 筆，有問題 ' + pv.errors.length + ' 列。'),
+    pv.errors.length ? h('div', { class: 'muted' }, '有問題的列不會匯入，其他正確的照常更新。') : null);
+  const errs = pv.errors.length ? h('div', { class: 'card', style: 'border-color:var(--warn)' }, h('b', { style: 'color:var(--warn)' }, '有問題的列'),
+    pv.errors.slice(0, 30).map(e => h('div', null, '第 ' + e.line + ' 列：' + e.msg)), pv.errors.length > 30 ? h('div', { class: 'muted' }, '…還有 ' + (pv.errors.length - 30) + ' 列') : null) : null;
+  const chg = pv.changes.length ? h('div', null, h('h3', null, '會更新的內容'),
+    pv.changes.slice(0, CAP).map(x => h('div', { class: 'card' }, h('b', null, x.name), x.kind ? h('span', { class: 'tag' }, x.kind) : null,
+      x.fields.map(f => h('div', { class: 'muted' }, f.field + '：' + (f.from ? f.from + ' → ' : '') + f.to)))),
+    pv.changes.length > CAP ? h('p', { class: 'muted' }, '…還有 ' + (pv.changes.length - CAP) + ' 筆沒有列出，會一起更新') : null) : h('p', { class: 'sub' }, '沒有需要更新的內容');
+  const go1 = pv.changes.length ? btn('確定匯入（' + pv.changes.length + ' 筆）', async () => {
+    const r = await api(c.fn, rows, true); toast('已更新 ' + r.applied + ' 筆' + c.what); back();
+  }) : null;
+  out.replaceChildren(sum, errs, chg, go1);
 }
 async function dataSheet(name) {
   const d = await api('adminRows', name);
@@ -709,7 +776,9 @@ function adminCal() {
       const tgs = picked(tg, 'tg');
       if (ty.value !== '一般活動' && !tgs.length) return toast('請勾選要通知的對象');
       await api('addEvent', t.value, d.value, tm.value, ty.value, ty.value === '一般活動' ? [] : tgs); toast('已新增'); t.value = '';
-    }));
+    }),
+    h('h2', null, '很多筆時：用 Excel'), h('p', { class: 'sub' }, '下載後在 Excel 裡一次修改或新增很多筆，再上傳。'),
+    h('div', { class: 'row' }, btn('下載行事曆 Excel', () => openExport('calendar'), 'small ghost'), btn('上傳 Excel 匯入', () => go(importScreen, 'calendar'), 'small ghost')));
 }
 async function adminAtt() {
   const st = await api('getAttendanceStatus');
@@ -723,43 +792,83 @@ async function adminAtt() {
     list.filter(n => n.canManualRemind).map(n => h('div', { class: 'card' }, n.name + '　' + n.daysSince + ' 天沒來',
       btn('提醒負責的人', async () => { await api('manualRemind', n.email); toast('已建立提醒'); adminAtt(); }, 'small'))));
 }
+let MS = { q: '', f: '全部', p: 1, open: '' };
+const MS_FILTERS = ['全部', '師兄姐', '組長', '義工', '會館負責人', '行政助理', '還沒有組長', '還沒設定班別'];
 async function adminMembers() {
-  show(backBtn(), h('h1', null, '成員'), h('p', { class: 'sub' }, '讀取中…'));
-  const ms = await api('listMembers');
-  const leaders = ms.filter(m => m.roles.includes('組長'));
-  const joins = await api('listJoinRequests').catch(() => []);
-  show(backBtn(), h('h1', null, '成員'),
-    joins.length ? h('div', { class: 'card' }, h('b', null, '等待加入（' + joins.length + '）'), h('div', { class: 'muted' }, '核對是不是會館的師兄姐，再按「核准」。核准後可以在下面設定身分和班別。'),
-      joins.map(j => { const jn = h('input', { type: 'text', value: j.name, maxlength: 30, placeholder: '姓名（可以直接改成本名）' }); return h('div', { style: 'border-top:1px solid var(--line);padding-top:8px;margin-top:8px' },
-        h('div', { class: 'muted' }, 'LINE 名稱：' + j.lineName + '　' + j.date), jn,
-        h('div', { class: 'row' },
-          btn('核准', async () => { const nn = jn.value.trim(); if (!nn) return toast('姓名不能空白'); if (nn !== j.name) await api('setJoinName', j.id, nn); await api('approveJoin', j.id); toast('已核准'); adminMembers(); }, 'small'),
-          btn('不通過', async () => { await api('rejectJoin', j.id); toast('已設為不通過'); adminMembers(); }, 'small ghost')));
-      })) : h('p', { class: 'muted' }, '目前沒有等待加入的人'),
-    ms.map(m => {
-      const sel = h('select', null, h('option', { value: '' }, '（暫無組長）'), leaders.map(l => h('option', { value: l.email }, l.name)));
-      sel.value = m.leader;
-      const cb = h('div', null, checks(CLASS_OPTS, 'mc'));
-      cb.querySelectorAll('input').forEach(i => { i.checked = m.classes.includes(i.value); });
-      const ALL = ['師兄姐', '組長', '義工', '會館負責人', '行政助理'];
-      const me = m.email === ME.email;
-      const rb = h('div', null, checks(ALL, 'rr'));
-      rb.querySelectorAll('input').forEach(i => { i.checked = m.roles.includes(i.value); i.disabled = me; });
-      let ask = false;
-      const saveRole = h('button', { class: 'btn small', onclick: async () => {
-        const now = picked(rb, 'rr');
-        if (!now.length) return toast('至少要有一個身分');
-        const admin = now.includes('行政助理') !== m.roles.includes('行政助理');
-        if (admin && !ask) { ask = true; saveRole.textContent = now.includes('行政助理') ? '確定？他將能看到所有人的資料，再按一次' : '確定收回行政助理身分？再按一次'; saveRole.classList.add('warn'); return; }
-        await api('setMemberRoles', m.email, now); toast('已儲存，他重新打開 app 就會生效'); adminMembers();
-      } }, '儲存身分');
-      const mn = h('input', { type: 'text', value: m.name, maxlength: 30 });
-      return h('div', { class: 'card' }, h('b', null, m.name), h('span', { class: 'tag' }, m.roles.join('、')),
-        h('div', { class: 'muted' }, '姓名（可以改成本名）'), mn, btn('儲存姓名', async () => { if (!mn.value.trim()) return toast('姓名不能空白'); await api('setMemberName', m.email, mn.value.trim()); toast('已儲存姓名'); adminMembers(); }, 'small'),
-        h('div', { class: 'muted' }, me ? '身分（不能修改自己的）' : '身分（可複選）'), rb, me ? null : saveRole,
-        m.roles.includes('師兄姐') ? [h('div', { class: 'muted' }, '分配組長'), sel, btn('儲存組長', async () => { await api('assignLeader', m.email, sel.value); toast('已儲存'); }, 'small')] : null,
-        h('div', { class: 'muted' }, '報名的班（沒勾 = 還沒設定，他會看到「請聯絡會館」；六個班都上就全部勾選）'), cb, btn('儲存班別', async () => { await api('setMemberClasses', m.email, picked(cb, 'mc')); toast('已儲存'); }, 'small'));
-    }));
+  show(h('h1', null, '成員'), h('p', { class: 'sub' }, '讀取中…'));
+  const [ms, joins] = await Promise.all([api('listMembers'), api('listJoinRequests').catch(() => [])]);
+  const SIZE = 20, ALL = ['師兄姐', '組長', '義工', '會館負責人', '行政助理'];
+  const listBox = h('div'), pagerBox = h('div'), countBox = h('p', { class: 'sub', style: 'margin:6px 0' });
+  const chipBox = h('div', { class: 'chips' });
+  const sb = h('input', { type: 'text', placeholder: '輸入姓名搜尋', value: MS.q });
+  const match = m => {
+    if (MS.q && !m.name.toLowerCase().includes(MS.q.toLowerCase())) return false;
+    switch (MS.f) {
+      case '全部': return true;
+      case '還沒有組長': return m.roles.includes('師兄姐') && !m.leader;
+      case '還沒設定班別': return !m.classes.length;
+      default: return m.roles.includes(MS.f);
+    }
+  };
+  function detail(m) {
+    const leaders = ms.filter(x => x.roles.includes('組長'));
+    const me = m.email === ME.email;
+    const mn = h('input', { type: 'text', value: m.name, maxlength: 30 });
+    const sel = h('select', null, h('option', { value: '' }, '（暫無組長）'), leaders.map(l => h('option', { value: l.email }, l.name)));
+    sel.value = m.leader;
+    const cb = h('div', null, checks(CLASS_OPTS, 'mc'));
+    cb.querySelectorAll('input').forEach(i => { i.checked = m.classes.includes(i.value); });
+    const rb = h('div', null, checks(ALL, 'rr'));
+    rb.querySelectorAll('input').forEach(i => { i.checked = m.roles.includes(i.value); i.disabled = me; });
+    let ask = false;
+    const saveRole = h('button', { class: 'btn small', onclick: async () => {
+      const now = picked(rb, 'rr');
+      if (!now.length) return toast('至少要有一個身分');
+      const admin = now.includes('行政助理') !== m.roles.includes('行政助理');
+      if (admin && !ask) { ask = true; saveRole.textContent = now.includes('行政助理') ? '確定？他將能看到所有人的資料，再按一次' : '確定收回行政助理身分？再按一次'; saveRole.classList.add('warn'); return; }
+      await api('setMemberRoles', m.email, now); m.roles = now; toast('已儲存，他重新打開 app 就會生效'); render();
+    } }, '儲存身分');
+    return h('div', { class: 'card mdetail' },
+      h('div', { class: 'muted' }, '姓名（可以改成本名）'), mn,
+      btn('儲存姓名', async () => { if (!mn.value.trim()) return toast('姓名不能空白'); await api('setMemberName', m.email, mn.value.trim()); m.name = mn.value.trim(); toast('已儲存姓名'); render(); }, 'small'),
+      h('div', { class: 'muted' }, me ? '身分（不能修改自己的）' : '身分（可複選）'), rb, me ? null : saveRole,
+      m.roles.includes('師兄姐') ? [h('div', { class: 'muted' }, '分配組長'), sel, btn('儲存組長', async () => { await api('assignLeader', m.email, sel.value); m.leader = sel.value; toast('已儲存'); render(); }, 'small')] : null,
+      h('div', { class: 'muted' }, '報名的班（沒勾 = 還沒設定，他會看到「請聯絡會館」；六個班都上就全部勾選）'), cb,
+      btn('儲存班別', async () => { const v = picked(cb, 'mc'); await api('setMemberClasses', m.email, v); m.classes = v; toast('已儲存'); render(); }, 'small'));
+  }
+  function render() {
+    const hit = ms.filter(match);
+    const pages = Math.max(1, Math.ceil(hit.length / SIZE));
+    MS.p = Math.min(pages, Math.max(1, MS.p));
+    chipBox.replaceChildren(...MS_FILTERS.map(f => h('button', { class: 'fchip' + (MS.f === f ? ' on' : ''), onclick: () => { MS.f = f; MS.p = 1; MS.open = ''; render(); } }, f)));
+    countBox.textContent = (MS.q || MS.f !== '全部') ? '符合的有 ' + hit.length + ' 人（全部 ' + ms.length + ' 人）' : '共 ' + ms.length + ' 人';
+    const nm = {}; ms.forEach(x => (nm[x.email] = x.name));
+    listBox.replaceChildren(...(hit.length ? hit.slice((MS.p - 1) * SIZE, MS.p * SIZE).map(m => {
+      const open = MS.open === m.email;
+      return h('div', null,
+        h('div', { class: 'mrow' + (open ? ' open' : ''), onclick: () => { MS.open = open ? '' : m.email; render(); } },
+          h('b', null, m.name), h('span', { class: 'tag' }, m.roles.join('、')),
+          m.roles.includes('師兄姐') && m.leader ? h('span', { class: 'muted' }, '　組長：' + (nm[m.leader] || '')) : null,
+          h('span', { class: 'chev' }, open ? '▲' : '▼')),
+        open ? detail(m) : null);
+    }) : [h('p', { class: 'sub' }, '找不到符合的人')]));
+    pagerBox.replaceChildren(...(pages > 1 ? [h('div', { class: 'row' },
+      MS.p > 1 ? btn('上一頁', () => { MS.p--; MS.open = ''; render(); window.scrollTo(0, 0); }, 'small ghost') : null,
+      h('span', { class: 'sub', style: 'align-self:center;margin:0 8px' }, '第 ' + MS.p + ' / ' + pages + ' 頁'),
+      MS.p < pages ? btn('下一頁', () => { MS.p++; MS.open = ''; render(); window.scrollTo(0, 0); }, 'small ghost') : null)] : []));
+  }
+  sb.oninput = () => { MS.q = sb.value.trim(); MS.p = 1; MS.open = ''; render(); };
+  const joinCard = joins.length ? h('div', { class: 'card' }, h('b', null, '等待加入（' + joins.length + '）'), h('div', { class: 'muted' }, '核對是不是會館的師兄姐，再按「核准」。名字不是本名可以直接改。核准後可以在下面設定身分和班別。'),
+    joins.map(j => { const jn = h('input', { type: 'text', value: j.name, maxlength: 30, placeholder: '姓名（可以直接改成本名）' }); return h('div', { style: 'border-top:1px solid var(--line);padding-top:8px;margin-top:8px' },
+      h('div', { class: 'muted' }, 'LINE 名稱：' + j.lineName + '　' + j.date), jn,
+      h('div', { class: 'row' },
+        btn('核准', async () => { const nn = jn.value.trim(); if (!nn) return toast('姓名不能空白'); if (nn !== j.name) await api('setJoinName', j.id, nn); await api('approveJoin', j.id); toast('已核准'); adminMembers(); }, 'small'),
+        btn('不通過', async () => { await api('rejectJoin', j.id); toast('已設為不通過'); adminMembers(); }, 'small ghost')));
+    })) : h('p', { class: 'muted' }, '目前沒有等待加入的人');
+  show(h('h1', null, '成員'), joinCard,
+    h('div', { class: 'row', style: 'margin:10px 0' }, btn('下載成員 Excel', () => openExport('members'), 'small ghost'), btn('上傳 Excel 匯入', () => go(importScreen, 'members'), 'small ghost')),
+    sb, chipBox, countBox, listBox, pagerBox);
+  render();
 }
 async function adminMakeups() {
   show(backBtn(), h('h1', null, '補課預約'), h('p', { class: 'sub' }, '讀取中…'));
