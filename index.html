@@ -22,6 +22,11 @@ h3{font-size:19px;margin:12px 0 6px}
 .sub{color:var(--sub);text-align:center;margin:0 0 18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
 button{font:inherit;cursor:pointer}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl{border-collapse:collapse;font-size:15px;min-width:100%}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.tbl th{background:#efe7d6;position:sticky;top:0}
+.cnt{margin-left:10px;font-size:15px;opacity:.7}
 .btn{position:relative;display:block;width:100%;padding:16px;margin:10px 0;border:0;border-radius:14px;background:var(--main);color:#fff;font-size:20px}
 .btn:active{background:var(--main2)}
 .btn.big{padding:34px 16px;font-size:28px;border-radius:20px;margin-top:40px}
@@ -244,6 +249,7 @@ async function hub() {
   if (has('會館負責人')) mg.push(btn('會館負責人：關心名單', () => go(careScreen, '會館負責人')));
   if (has('義工')) mg.push(btn('義工：提醒與行事曆', () => go(calendar)));
   if (has('行政助理')) mg.push(badgeBtn('行政助理：管理', () => go(admin), pend));
+  if (has('行政助理') || has('會館負責人')) mg.push(btn('資料查看與匯出', () => go(dataHome), 'ghost'));
   if (mg.length) nodes.push(h('h2', null, '我的工作'), ...mg);
   barMode = 'home';
   show(...nodes);
@@ -643,7 +649,31 @@ async function admin() {
     btn('發布公告', () => go(adminAnn)), btn('新增行事曆', () => go(adminCal)), btn('行事曆圖卡', () => go(adminCard)),
     badgeBtn('成員與分配組長', () => go(adminMembers), joins),
     badgeBtn('補課預約', () => go(adminMakeups), pend), btn('請假名單', () => go(adminLeaves)),
-    btn('幫忙點名', () => go(markScreen, ''), 'ghost'), btn('看組長畫面', () => go(careScreen, '組長'), 'ghost'));
+    btn('資料查看與匯出', () => go(dataHome), 'ghost'), btn('幫忙點名', () => go(markScreen, ''), 'ghost'), btn('看組長畫面', () => go(careScreen, '組長'), 'ghost'));
+}
+// ───────── 資料查看與匯出（行政助理、會館負責人）─────────
+async function dataHome() {
+  const list = await api('adminSheets');
+  show(h('h1', null, '資料查看'), h('p', { class: 'sub' }, '點下面的項目查看。感想、提問、討論等個人內容不在這裡。'),
+    list.map(x => h('button', { class: 'btn ghost', onclick: () => go(dataSheet, x.name) }, x.name, h('span', { class: 'cnt' }, x.count + ' 筆'))),
+    h('h2', null, '匯出'),
+    btn('下載成 Excel 檔', async () => {
+      const code = await api('adminExportCode');
+      const url = CONFIG.API_URL + '?export=' + encodeURIComponent(code);
+      toast('已準備好，會開啟瀏覽器下載');
+      setTimeout(() => { try { if (window.liff && liff.isInClient && liff.isInClient()) liff.openWindow({ url, external: true }); else window.open(url, '_blank'); } catch (e) { location.href = url; } }, 600);
+    }),
+    h('p', { class: 'sub' }, '下載連結只有 3 分鐘、只能用一次。若沒有自動下載，請回來再按一次。'));
+}
+async function dataSheet(name) {
+  const d = await api('adminRows', name);
+  const note = d.total > d.rows.length ? '共 ' + d.total + ' 筆，這裡只顯示最新的 ' + d.rows.length + ' 筆；完整資料請用「下載成 Excel 檔」。' : '共 ' + d.total + ' 筆（最新的在最上面）';
+  const tbl = d.rows.length
+    ? h('div', { class: 'tblwrap' }, h('table', { class: 'tbl' },
+        h('thead', null, h('tr', null, d.columns.map(c => h('th', null, c)))),
+        h('tbody', null, d.rows.map(r => h('tr', null, r.map(v => h('td', null, v === '' || v == null ? '' : String(v))))))))
+    : h('p', { class: 'sub' }, '目前沒有資料');
+  show(h('h1', null, name), h('p', { class: 'sub' }, note), tbl);
 }
 function adminAnn() {
   const t = h('input', { type: 'text', placeholder: '標題' });
