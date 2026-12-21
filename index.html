@@ -98,7 +98,7 @@ function show(...nodes) {
 }
 function toast(msg) { const t = h('div', { class: 'toast' }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
 // 設定：部署時由我填好（LIFF_ID＝LINE 的 LIFF 編號，API_URL＝Google 後台網址）
-const CONFIG = { LIFF_ID: '', API_URL: '' };
+const CONFIG = { LIFF_ID: '2013325493-7zfSjnAo', API_URL: 'https://script.google.com/macros/s/AKfycbyuBqlbrw9tTGzsb0zmCXSg6MnzcDWrhyihMkFtB0L2AM8Qp1wxKint6NxvBBStXwUQVw/exec' };
 let ID_TOKEN = '';
 async function lineLogin() {
   if (!CONFIG.LIFF_ID) return;                       // 沒設定＝舊的 Google 版本
