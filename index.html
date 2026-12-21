@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>禪修生活</title>
+<style>
+:root{--bg:#f6f1e7;--card:#fffdf8;--ink:#2f2a24;--sub:#7a6f62;--main:#5b7f6a;--main2:#47675a;--line:#e3d9c6;--warn:#b5523b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:19px;line-height:1.6}
+#app{max-width:560px;margin:0 auto;padding:16px 16px 120px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:5}
+#bar button{flex:1;margin:0;padding:16px 8px;border:0;border-radius:14px;font-size:21px;background:var(--main);color:#fff}
+#bar button.h{background:#e9e1cf;color:var(--ink)}
+h1{font-size:28px;margin:8px 0 4px;text-align:center}
+h2{font-size:22px;margin:18px 0 8px}
+h3{font-size:19px;margin:12px 0 6px}
+.sub{color:var(--sub);text-align:center;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+button{font:inherit;cursor:pointer}
+.btn{position:relative;display:block;width:100%;padding:16px;margin:10px 0;border:0;border-radius:14px;background:var(--main);color:#fff;font-size:20px}
+.btn:active{background:var(--main2)}
+.btn.big{padding:34px 16px;font-size:28px;border-radius:20px;margin-top:40px}
+.btn.ghost{background:transparent;color:var(--main2);border:2px solid var(--main)}
+.btn.warn{background:var(--warn)}
+.btn.big2{padding:26px 16px;font-size:26px;border-radius:18px}
+.btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:17px;margin:4px 6px 4px 0}
+.back{background:none;border:0;color:var(--main2);font-size:18px;padding:8px 0}
+input[type=text],input[type=date],input[type=time],input[type=email],input[type=datetime-local],textarea,select{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:4px 0 8px}
+textarea{min-height:110px}
+label.chk{display:block;padding:6px 0}
+label.chk input{width:22px;height:22px;vertical-align:middle;margin-right:8px}
+.muted{color:var(--sub);font-size:16px}
+.tag{display:inline-block;font-size:14px;padding:1px 8px;border-radius:10px;background:#e9e1cf;margin-left:6px}
+.tag.meet{background:#dbe8f3}.tag.vol{background:#e3f0d9}
+.timer{font-size:72px;text-align:center;margin:40px 0;font-variant-numeric:tabular-nums}
+.center{text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 40%}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:12px 18px;border-radius:12px;max-width:90%;z-index:9}
+.stat{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:6px 0}
+.cardimg{width:100%;border-radius:12px;border:1px solid var(--line);display:block}
+.zoom{position:fixed;inset:0;background:#000d;z-index:20;padding:10px;display:flex;flex-direction:column}
+.zoomin{flex:1;overflow:auto;margin-top:8px}
+.zoomin img{width:220%;max-width:none;display:block}
+.btn3d{display:block;width:100%;border:0;border-radius:24px;color:#fff;font-size:34px;font-weight:700;padding:44px 16px;
+  background:linear-gradient(180deg,#78a58a 0%,#4f7a62 100%);box-shadow:0 10px 0 #36553f,0 18px 24px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.35);
+  transition:transform .08s,box-shadow .08s;margin:6px 0 20px}
+.btn3d:active{transform:translateY(8px);box-shadow:0 2px 0 #36553f,0 6px 10px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.2)}
+.btn3d.mid{font-size:26px;padding:26px 16px;border-radius:20px;box-shadow:0 7px 0 #36553f,0 12px 16px rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.35);margin:6px 0 16px;position:relative}
+.btn3d.mid:active{transform:translateY(5px);box-shadow:0 2px 0 #36553f,0 4px 8px rgba(0,0,0,.2)}
+.mini3d{display:inline-block;margin-top:10px;padding:8px 22px;border-radius:14px;background:#fff;color:#36553f;font-size:19px;font-weight:600;box-shadow:0 4px 0 #b9c9bd,0 7px 8px rgba(0,0,0,.2)}
+.hint{text-align:center;font-size:22px;color:var(--main2);font-weight:700;margin-top:34px}
+.tile{flex:1 1 30%;margin:0;padding:14px 6px;font-size:19px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);position:relative}
+.dot{position:absolute;top:6px;right:10px;width:16px;height:16px;border-radius:50%;background:#d4472f}
+.badge{position:absolute;top:50%;right:14px;margin-top:-13px;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#d4472f;color:#fff;font-size:16px;line-height:26px;text-align:center}
+.foot{margin-top:46px;text-align:center;font-size:17px;color:var(--sub)}
+.foot a{color:var(--main2)}
+.linkbtn{background:none;border:0;color:var(--main2);font-size:17px;text-decoration:underline;padding:6px}
+.band{border-radius:14px;padding:12px 14px;margin:8px 0}
+.band .bt{font-weight:700;font-size:20px}
+.band.c0{background:#e3f0e6}.band.c1{background:#e0ecf6}.band.c2{background:#f6ecd2}
+.chip{display:inline-block;background:#fffd;border-radius:10px;padding:2px 10px;margin:4px 6px 0 0}
+.today{background:#fff3d6;border:2px solid #e2b64a;text-align:center}
+.today .big{font-size:26px;font-weight:700}
+.done{background:#e3f0e6;text-align:center;font-size:22px;font-weight:700;color:var(--main2)}
+.forest{font-size:34px;word-break:break-all;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="bar"><button id="barBack" onclick="goBack()">← 返回</button><button id="barHome" class="h" onclick="goHome()">首頁</button></div>
+<script>
+// ───────── 小工具 ─────────
+const $app = document.getElementById('app');
+let ME = null;                 // {email,name,roles[]}
+const stack = [];              // 返回用
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (props || {})) {
+    if (k === 'class') e.className = props[k];
+    else if (k.startsWith('on')) e[k] = props[k];
+    else if (k === 'value') e.value = props[k];
+    else if (props[k] !== false && props[k] != null) e.setAttribute(k, props[k]);
+  }
+  kids.flat(Infinity).forEach(c => { if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return e;
+}
+let barMode = 'both';   // both＝返回＋首頁；home＝只有首頁；none＝不顯示
+function show(...nodes) {
+  $app.replaceChildren(...nodes.flat(Infinity).filter(Boolean)); window.scrollTo(0, 0);
+  const m = barMode; barMode = 'both';
+  const bar = document.getElementById('bar');
+  if (!stack.length || m === 'none') bar.style.display = 'none';
+  else { bar.style.display = 'flex'; document.getElementById('barBack').style.display = m === 'home' ? 'none' : 'block'; }
+}
+function toast(msg) { const t = h('div', { class: 'toast' }, msg); document.body.append(t); setTimeout(() => t.remove(), 3200); }
+// 設定：部署時由我填好（LIFF_ID＝LINE 的 LIFF 編號，API_URL＝Google 後台網址）
+const CONFIG = { LIFF_ID: '', API_URL: '' };
+let ID_TOKEN = '';
+async function lineLogin() {
+  if (!CONFIG.LIFF_ID) return;                       // 沒設定＝舊的 Google 版本
+  await liff.init({ liffId: CONFIG.LIFF_ID });
+  if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
+  ID_TOKEN = liff.getIDToken() || '';
+}
+function relogin() { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
+async function api(name, ...args) {
+  if (!CONFIG.API_URL) {
+    return new Promise((ok, no) => {
+      google.script.run.withSuccessHandler(ok).withFailureHandler(e => { toast(e.message || '發生問題，請稍後再試'); no(e); })[name](...args);
+    });
+  }
+  let r;
+  try {
+    const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify({ fn: name, args, token: ID_TOKEN }) });   // 不加標頭，避免瀏覽器的預檢請求
+    r = await res.json();
+  } catch (e) { toast('網路不穩，請稍後再試'); throw e; }
+  if (r.ok) return r.data;
+  if (r.code === 'TOKEN') return relogin();
+  toast(r.error || '發生問題，請稍後再試');
+  throw new Error(r.error);
+}
+let histOK = false;
+try { history.replaceState({ z: 0 }, ''); histOK = true; } catch (e) {}
+function go(fn, ...a) {
+  stack.push(() => fn(...a));
+  if (histOK) { try { history.pushState({ z: stack.length }, ''); } catch (e) { histOK = false; } }
+  fn(...a);
+}       // 前進
+window.addEventListener('popstate', () => back());       // 手機的返回手勢／按鍵
+function goBack() { back(); }
+function goHome() { clearInterval(timer); timer = null; home(); }
+function back() { if (timer) { clearInterval(timer); timer = null; } stack.pop(); const f = stack[stack.length - 1]; f ? f() : home(); }
+function backBtn() { return null; }   // 返回只放在畫面最下面的固定列，避免一個畫面兩個返回
+function btn(text, fn, cls) { return h('button', { class: 'btn ' + (cls || ''), onclick: fn }, text); }
+function badgeBtn(text, fn, n, cls) { return h('button', { class: 'btn ' + (cls || ''), onclick: fn }, text, n > 0 ? h('span', { class: 'badge' }, n) : null); }
+function has(r) { return ME && ME.roles.includes(r); }
+const localDate = d => new Date(d).toLocaleDateString('sv-SE');
+const todayStr = () => localDate(new Date());
+const WD = ['日', '一', '二', '三', '四', '五', '六'];
+const fmtMD = s => { const d = new Date(s + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; };
+function checks(options, name) {
+  return options.map(o => h('label', { class: 'chk' }, h('input', { type: 'checkbox', value: o.value || o, name }), o.label || o));
+}
+const picked = (root, name) => [...root.querySelectorAll('input[name="' + name + '"]:checked')].map(x => x.value);
+
+// ───────── 字體大小與聯絡會館 ─────────
+const FONT_LEVELS = [{ name: '標準', zoom: 1 }, { name: '大', zoom: 1.25 }, { name: '特大', zoom: 1.5 }];
+function fontLv() { return ME && ME.font ? ME.font : 0; }
+function applyFont() { $app.style.zoom = FONT_LEVELS[fontLv()].zoom; }
+async function setFont(i) { ME.font = i; applyFont(); try { await api('setFontLevel', i); } catch (e) {} home(); }
+const PHONE = '02-2948-2688';
+function callBtn() { return h('a', { class: 'btn ghost', href: 'tel:' + PHONE.replace(/-/g, ''), style: 'text-align:center;text-decoration:none' }, '📞 聯絡會館　' + PHONE); }
+function callLink() { return h('a', { href: 'tel:' + PHONE.replace(/-/g, '') }, '📞 聯絡會館 ' + PHONE); }
+
+// ───────── 首頁 ─────────
+function home() {
+  stack.length = 0;
+  const fp = h('div', { style: 'display:none;margin-top:8px' }, h('div', { class: 'row' }, FONT_LEVELS.map((f, i) =>
+    h('button', { class: 'btn small' + (i === fontLv() ? '' : ' ghost'), onclick: () => setFont(i) }, f.name))));
+  show(
+    h('h1', null, '南勢角禪宗印心會館'),
+    h('p', { class: 'sub' }, '一日一禪定'),
+    h('div', { class: 'hint' }, '請按這裡 ▼'),
+    h('button', { class: 'btn3d', onclick: () => go(hub) }, '禪修生活'),
+    ME && ME.name ? h('p', { class: 'sub' }, ME.name + ' 師兄姐，您好') : null,
+    h('div', { class: 'foot' }, h('div', null, callLink()),
+      h('div', { style: 'margin-top:8px' }, '字體大小：' + FONT_LEVELS[fontLv()].name + ' ',
+        h('button', { class: 'linkbtn', onclick: () => { fp.style.display = fp.style.display === 'none' ? 'block' : 'none'; } }, '更改')), fp)
+  );
+}
+
+// ───────── 禪修生活 ─────────
+async function hub() {
+  const [entry, badge, pend] = await Promise.all([api('discussionEntry').catch(() => false), api('questionBadge').catch(() => 0), has('行政助理') ? Promise.all([api('pendingMakeups').catch(() => 0), api('pendingJoins').catch(() => 0)]).then(a => a[0] + a[1]) : 0]);
+  const big = (text, fn, dot) => h('button', { class: 'btn3d mid', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
+  const tile = (text, fn) => h('button', { class: 'tile', onclick: fn }, text);
+  const small = [tile('公告', () => go(announce)), tile('會館行事曆', () => go(calendar)), tile('我的紀錄', () => go(myrec))];
+  if (entry) small.push(tile('組長交流討論區', () => go(discuss)));
+  const nodes = [h('h1', null, '禪修生活'),
+    big('每日一禪定', () => go(chooseSit)),
+    big('每週上課', () => go(classes)),
+    big('禪修感受或提問', () => go(ask), badge > 0),
+    h('div', { class: 'row', style: 'margin-top:8px' }, small)];
+  const mg = [];
+  if (has('組長') || has('會館負責人') || has('行政助理')) mg.push(btn('收到的提問', () => go(received)));
+  if (has('組長')) mg.push(btn('組長：我的師兄姐', () => go(careScreen, '組長')));
+  if (has('會館負責人')) mg.push(btn('會館負責人：關心名單', () => go(careScreen, '會館負責人')));
+  if (has('義工')) mg.push(btn('義工：提醒與行事曆', () => go(calendar)));
+  if (has('行政助理')) mg.push(badgeBtn('行政助理：管理', () => go(admin), pend));
+  if (mg.length) nodes.push(h('h2', null, '我的工作'), ...mg);
+  barMode = 'home';
+  show(...nodes);
+}
+
+async function announce() {
+  show(backBtn(), h('h1', null, '公告'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('getAnnouncements');
+  show(backBtn(), h('h1', null, '公告'),
+    list.length ? list.map(a => h('div', { class: 'card' }, h('h3', null, a.title), h('div', { style: 'white-space:pre-wrap' }, a.body)))
+      : h('p', { class: 'sub' }, '目前沒有公告'));
+}
+
+async function calendar() {
+  show(backBtn(), h('h1', null, '會館行事曆'), h('p', { class: 'sub' }, '讀取中…'));
+  const [list, card] = await Promise.all([api('getCalendar'), api('getCalendarCard').catch(() => '')]);
+  const mine = list.filter(e => e.type && e.type !== '一般活動');      // 開會通知、義工提醒（只有被通知到的人才看得到）
+  const cls = { '開會通知': 'meet', '義工提醒': 'vol' };
+  show(backBtn(), h('h1', null, '會館行事曆'),
+    card ? [h('img', { src: card, class: 'cardimg', onclick: () => zoomImg(card) }), h('p', { class: 'muted center' }, '點圖片可以放大')]
+      : h('p', { class: 'sub' }, '目前沒有行事曆'),
+    mine.length ? [h('h2', null, '給我的提醒'), mine.map(e => h('div', { class: 'card' },
+      h('b', null, fmtMD(e.date) + ' ' + (e.time || '')), h('span', { class: 'tag ' + cls[e.type] }, e.type), h('div', null, e.title),
+      e.targets && e.targets.length ? h('div', { class: 'muted' }, '通知：' + e.targets.join('、')) : null))] : null);
+}
+function zoomImg(src) {
+  const ov = h('div', { class: 'zoom' }, h('button', { class: 'btn', onclick: () => ov.remove() }, '關閉'),
+    h('div', { class: 'zoomin' }, h('img', { src })));
+  document.body.append(ov);
+}
+
+// ───────── 每週上課與請假 ─────────
+// 三種班型與場次（dow：0=週日 … 6=週六）。同班型的場次可以互相補課。
+const CLASS_DEF = [
+  { id: '印心佛法根本大法-基礎班-週一晚上', type: '印心佛法根本大法-基礎班', label: '週一晚上 7:30', dow: 1 },
+  { id: '印心佛法根本大法-基礎班-週四下午', type: '印心佛法根本大法-基礎班', label: '週四下午 1:30', dow: 4 },
+  { id: '印心佛法根本大法-基礎班-週日早上', type: '印心佛法根本大法-基礎班', label: '週日早上 11:00', dow: 0 },
+  { id: '佛傳心印見性禪-週二晚上', type: '佛傳心印見性禪', label: '週二晚上 7:30', dow: 2 },
+  { id: '佛傳心印見性禪-週日早上', type: '佛傳心印見性禪', label: '週日早上 9:00', dow: 0 },
+  { id: '印心佛法根本大法-高級班-週三晚上', type: '印心佛法根本大法-高級班', label: '週三晚上 7:30', dow: 3 }
+];
+const CLASS_OPTS = CLASS_DEF.map(c => ({ value: c.id, label: c.type + ' ' + c.label }));
+const CLASS_NAMES = CLASS_DEF.map(c => c.id);
+function mySessions() { return CLASS_DEF.filter(c => ME.classes && ME.classes.includes(c.id)); }
+function startOf(c, d) {   // 場次的開始時間（24 小時制）
+  const m = c.label.match(/(早上|下午|晚上)\s*(\d+):(\d+)/); let hh = Number(m[2]);
+  if (m[1] !== '早上' && hh < 12) hh += 12;
+  const x = new Date(d); x.setHours(hh, Number(m[3]), 0, 0); return x;
+}
+const TYPE_COLOR = { '印心佛法根本大法-基礎班': 'c0', '佛傳心印見性禪': 'c1', '印心佛法根本大法-高級班': 'c2' };
+async function classes(leaveMsg) {
+  const mine = mySessions();
+  if (!mine.length) {
+    barMode = 'both';
+    return show(h('h1', null, '每週上課'), h('div', { class: 'card center' }, '還沒有設定您的班，請聯絡會館'), callBtn());
+  }
+  const types = [...new Set(mine.map(c => c.type))];
+  const makeup = CLASS_DEF.filter(c => types.includes(c.type) && !mine.includes(c));
+  // 今天有課，或下一堂課
+  const now = new Date(); let top = null;
+  const todays = mine.filter(c => c.dow === now.getDay());
+  if (todays.length) top = h('div', { class: 'card today' }, h('div', { class: 'big' }, '今天有課'), todays.map(c => h('div', null, c.type + '　' + c.label)));
+  else {
+    for (let i = 1; i <= 14 && !top; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const c = mine.filter(x => x.dow === d.getDay()).sort((a, b) => startOf(a, d) - startOf(b, d))[0];
+      if (c) top = h('div', { class: 'card today' }, h('div', null, '下一堂課'), h('div', { class: 'big' }, fmtMD(localDate(d)) + ' ' + c.label.replace(/^週.(早上|下午|晚上)\s*/, '$1 ')), h('div', { class: 'muted' }, c.type));
+    }
+  }
+  const ck = h('div');
+  api('getTodayCheckin').then(c => {
+    if (c.done) ck.replaceChildren(h('div', { class: 'card done' }, '✓ 已上課，又是精進的一天'));
+    else if (c.kind) ck.replaceChildren(h('button', { class: 'btn3d mid',
+      onclick: async () => { await api('checkinClass'); toast('已上課，又是精進的一天'); classes(); } },
+      h('div', null, c.kind === '補課' ? '今天來補課了' : '禪修日到課'), h('span', { class: 'mini3d' }, '按這裡打卡')));
+  }).catch(() => {});
+  const leaves = await api('myLeaves').catch(() => []);
+  const taken = leaves.map(x => x.date);
+  const opts = [];   // 請假只記日期，同一天不分班；已請假的日期不再出現
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const ds = localDate(d);
+    if (mine.some(x => x.dow === d.getDay()) && !taken.includes(ds)) opts.push({ date: ds, label: fmtMD(ds) });
+  }
+  const sel = h('select', null, opts.map(o => h('option', { value: o.date }, o.label)));
+  show(h('h1', null, '每週上課'),
+    top, ck,
+    h('h3', null, '我的班'),
+    types.map(t => h('div', { class: 'band ' + (TYPE_COLOR[t] || 'c0') }, h('div', { class: 'bt' }, t),
+      mine.filter(c => c.type === t).map(c => h('span', { class: 'chip' }, c.label)))),
+    makeup.length ? h('div', { class: 'muted', style: 'margin:10px 0' }, '可以補課的時間（同班型）：' + makeup.map(c => c.label).join('、')) : null,
+    h('h2', null, '請假'),
+    opts.length ? [h('p', { class: 'sub' }, '如果要請假，請選擇哪一天'), sel,
+      btn('請假', async () => { const m = await api('requestLeave', sel.value); classes(m); })] : h('p', { class: 'sub' }, '未來兩週沒有可以請假的日子'),
+    leaveMsg ? h('div', { class: 'card done' }, '已請假。' + leaveMsg) : null,
+    leaves.length ? [h('h3', null, '我的請假'), leaves.map(x => h('div', { class: 'card' }, fmtMD(x.date) + '　已請假',
+      h('div', null, btn('取消請假', async () => { await api('cancelLeave', x.id); toast('已取消請假'); classes(); }, 'small ghost'))))] : null,
+    btn('預約其他時間補課', () => go(makeupScreen), 'ghost'),
+    h('div', { class: 'foot', style: 'margin-top:20px' }, callLink()));
+}
+
+// ───────── 補課預約（師兄姐）─────────
+const MAKEUP_TIMES = (() => { const a = []; for (let m = 660; m <= 1020; m += 30) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
+function timeSelect(val) { const s = h('select', null, h('option', { value: '' }, '請選開始時間'), MAKEUP_TIMES.map(t => h('option', { value: t }, t))); if (val) s.value = val; return s; }
+function weekdayDate(inp) { inp.onchange = () => { const w = new Date(inp.value + 'T12:00:00').getDay(); if (inp.value && (w === 0 || w === 6)) { toast('補課只能約週一到週五'); inp.value = ''; } }; return inp; }
+async function makeupScreen() {
+  show(h('h1', null, '預約補課'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('myMakeups');
+  const d = weekdayDate(h('input', { type: 'date', min: todayStr() }));
+  const tm = timeSelect('');
+  const note = h('textarea', { placeholder: '想跟行政助理說的話（可以不寫）' });
+  const stateText = x => x.status === '已安排' ? '已安排：' + fmtMD(x.date) + ' ' + x.time : x.status;
+  show(h('h1', null, '預約補課'),
+    h('p', { class: 'sub' }, '固定場次以外，可以跟行政助理約時間'),
+    h('div', { class: 'card' }, h('div', { class: 'muted' }, '補課只能約週一到週五，開始時間 11:00～17:00'), h('div', { class: 'muted' }, '希望的日期'), d, h('div', { class: 'muted' }, '希望的開始時間'), tm, note,
+      btn('送出預約', async () => { if (!d.value || !tm.value) return toast('請選日期和開始時間'); await api('requestMakeup', d.value, tm.value, note.value); toast('已送出，等行政助理安排'); makeupScreen(); })),
+    h('h2', null, '我的預約'),
+    list.length ? list.map(x => h('div', { class: 'card' }, h('b', null, '希望 ' + fmtMD(x.wantDate) + ' ' + x.wantTime), h('div', null, stateText(x)),
+      x.status === '等待安排' || x.status === '已安排' ? btn('取消預約', async () => { await api('cancelMakeup', x.id); makeupScreen(); }, 'small ghost') : null))
+      : h('p', { class: 'muted' }, '目前沒有預約'));
+}
+
+// ───────── 每日一禪定 ─────────
+let timer = null, wakeLock = null;
+function chooseSit() {
+  show(backBtn(), h('h1', null, '每日一禪定'), h('p', { class: 'sub' }, '請選擇時間'),
+    h('div', { class: 'row' }, [5, 15, 30, 45, 60, 90].map(m => btn(m + ' 分鐘', () => go(sitting, m)))),
+    h('div', { id: 'streakBox' }));
+  api('getStreak').then(s => {
+    const b = document.getElementById('streakBox'); if (!b) return;
+    b.replaceChildren(h('div', { class: 'card center' }, '目前連續 ', h('b', null, s.streak), ' 天', s.doneToday ? '　今天已完成 ✓' : ''),
+      btn('我的森林與補打卡', () => go(forest), 'ghost'));
+  }).catch(() => {});
+}
+function bell() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = ctx.currentTime;
+    [[220, 0.5], [441, 0.35], [661, 0.2], [1102, 0.1]].forEach(([f, v]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 6);
+      o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 6);
+    });
+  } catch (e) {}
+}
+function sitting(min) {
+  const end = Date.now() + min * 60000;
+  const clock = h('div', { class: 'timer' }, '');
+  const note = h('p', { class: 'sub' }, '安住當下');
+  const tick = () => {
+    const left = Math.max(0, end - Date.now());
+    const s = Math.ceil(left / 1000);
+    clock.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    if (left <= 0) finish(true);
+  };
+  const finish = async ok => {
+    clearInterval(timer); timer = null;
+    if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+    if (ok) { bell(); await api('logSit', min).catch(() => {}); go2finished(min, true); }
+    else go2finished(min, false);
+  };
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => (wakeLock = w)).catch(() => {});
+  barMode = 'none';
+  show(h('h1', null, min + ' 分鐘'), clock, note, btn('中途停止', () => finish(false), 'ghost'));
+  tick(); timer = setInterval(tick, 500);
+}
+function go2finished(min, ok) {
+  stack.length = 1; stack.push(() => hub());
+  const ta = h('textarea', { placeholder: '寫下今天的感受（可以不寫）' });
+  const saved = h('p', { class: 'center muted' });
+  barMode = 'none';
+  show(h('h1', null, ok ? '請下坐' : '沉澱自己'),
+    h('p', { class: 'sub' }, ok ? '今天完整坐完了 ' + min + ' 分鐘，很好。' : '這次沒有計入連續天數，沒關係，隨時再來。'),
+    ok ? [ta, btn('儲存感受', async () => { if (!ta.value.trim()) return toast('還沒有寫內容'); await api('saveRecord', '感想', ta.value.trim()); saved.textContent = '已儲存'; ta.value = ''; }), saved] : null,
+    btn('回到禪修生活', () => { stack.length = 0; go(hub); }, 'ghost'));
+}
+
+// ───────── 森林、補打卡 ─────────
+const TREE = ['🌱', '🌿', '🍀', '🌲', '🌳'];
+async function forest() {
+  show(backBtn(), h('h1', null, '我的森林'), h('p', { class: 'sub' }, '讀取中…'));
+  const s = await api('getStreak');
+  const nodes = [backBtn(), h('h1', null, '我的森林'),
+    h('div', { class: 'card center' }, '連續 ', h('b', null, s.streak), ' 天　最長 ', h('b', null, s.best), ' 天'),
+    h('div', { class: 'card center' }, h('div', { class: 'forest' }, s.trees ? '🌳'.repeat(s.trees) : TREE[Math.min(4, Math.floor(s.best / 7))]),
+      h('div', { class: 'muted' }, '連續 30 天長成一棵樹，已長成 ' + s.trees + ' 棵')),
+    h('div', { class: 'card' }, h('b', null, '徽章'), h('div', null, s.badges.length ? s.badges.map(b => '🏅' + b + '天').join('　') : '連續 3 天可得第一個徽章'))];
+  const miss = s.missed;
+  if (miss.length) {
+    const sel = h('select', null, miss.map(d => h('option', { value: d }, fmtMD(d))));
+    const ta = h('textarea', { placeholder: '想分享的感受' });
+    const classDate = h('input', { type: 'date', value: todayStr() });
+    nodes.push(h('h2', null, '漏掉了？可以補打卡'), h('p', { class: 'muted' }, '只能補最近 7 天內漏掉的日子'),
+      sel,
+      h('div', { class: 'card' }, h('b', null, '用補課額度（目前 ' + s.credits + ' 個）'),
+        btn('用額度補打卡', async () => { await api('makeupCheckin', sel.value, '補課'); toast('已補打卡'); forest(); }, 'small'),
+        h('div', { class: 'muted' }, '多上了哪天的課？登記後就有一個額度'),
+        classDate, btn('登記補課', async () => { await api('registerMakeupClass', classDate.value); toast('已登記'); forest(); }, 'small')),
+      h('div', { class: 'card' }, h('b', null, '分享感受補打卡（這段連續還可以 ' + s.sharesLeft + ' 次）'), ta,
+        btn('分享並補打卡', async () => { await api('makeupCheckin', sel.value, '分享', ta.value); toast('已補打卡'); forest(); }, 'small')));
+  }
+  show(...nodes);
+}
+
+// ───────── 感受或提問 ─────────
+const Q_ROLES = ['組長', '行政助理', '會館負責人'];
+async function ask(note) {
+  show(h('h1', null, '禪修感受或提問'), h('p', { class: 'sub' }, '讀取中…'));
+  const mine = await api('myQuestions').catch(() => []);
+  const kind = h('select', null, h('option', { value: '提問' }, '提問'), h('option', { value: '感想' }, '禪修感受（只有自己看得到）'));
+  const ta = h('textarea', { placeholder: '我想要問' });
+  const tg = h('div', null, h('div', { class: 'muted' }, '要問誰？（可複選）'), checks(Q_ROLES, 'qt'));
+  kind.onchange = () => { tg.style.display = kind.value === '提問' ? 'block' : 'none'; ta.placeholder = kind.value === '提問' ? '我想要問' : '寫下今天的感受'; };
+  show(h('h1', null, '禪修感受或提問'), kind, ta, tg,
+    btn('送出', async () => {
+      if (!ta.value.trim()) return toast('還沒有寫內容');
+      if (kind.value === '感想') { await api('saveRecord', '感想', ta.value.trim()); toast('已記下，謝謝'); ta.value = ''; return; }
+      const t = picked(tg, 'qt'); if (!t.length) return toast('請選要問誰');
+      const r = await api('askQuestion', ta.value.trim(), t);
+      ask('已送出給：' + r.sent.join('、') + (r.redirected ? '（您還沒有組長，已發給行政助理）' : ''));
+    }),
+    note ? h('div', { class: 'card done' }, note) : null,
+    h('h2', null, '我的提問'),
+    mine.length ? mine.map(q => h('div', { class: 'card' }, h('div', { class: 'muted' }, q.date + '　問：' + q.to.join('、')),
+      h('div', { style: 'white-space:pre-wrap' }, q.text),
+      q.hasNew ? h('span', { class: 'tag', style: 'background:#f6d4cc' }, '新回覆') : h('span', { class: 'tag' }, q.replyCount ? q.replyCount + ' 則回覆' : '等待回覆'),
+      h('div', null, btn('查看', () => go(questionView, q.id), 'small')))) : h('p', { class: 'muted' }, '還沒有提問'));
+}
+async function questionView(id) {
+  show(h('h1', null, '提問'), h('p', { class: 'sub' }, '讀取中…'));
+  const q = await api('getQuestion', id);
+  const ta = h('textarea', { placeholder: q.isAsker ? '想追問或補充' : '回覆' });
+  show(h('h1', null, '提問'),
+    h('div', { class: 'card' }, h('div', { class: 'muted' }, q.name + '　' + q.date + '　問：' + q.to.join('、')), h('div', { style: 'white-space:pre-wrap' }, q.text)),
+    q.replies.map(r => h('div', { class: 'card', style: r.byAsker ? '' : 'background:#eef5ef' }, h('div', { class: 'muted' }, r.who + (r.byAsker ? '（提問者）' : '') + '　' + r.date), h('div', { style: 'white-space:pre-wrap' }, r.text))),
+    ta, btn('送出回覆', async () => { if (!ta.value.trim()) return toast('還沒有寫內容'); await api('replyQuestion', id, ta.value.trim()); questionView(id); }));
+}
+async function received() {
+  show(h('h1', null, '收到的提問'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('receivedQuestions');
+  show(h('h1', null, '收到的提問'),
+    list.length ? list.map(q => h('div', { class: 'card' }, h('div', { class: 'muted' }, q.name + '　' + q.date), h('div', { style: 'white-space:pre-wrap' }, q.text),
+      q.unanswered ? h('span', { class: 'tag', style: 'background:#f6d4cc' }, '尚未回覆') : h('span', { class: 'tag' }, q.replyCount + ' 則回覆'),
+      h('div', null, btn('查看並回覆', () => go(questionView, q.id), 'small')))) : h('p', { class: 'sub' }, '目前沒有人問問題'));
+}
+
+// ───────── 我的紀錄與接引 ─────────
+async function myrec() {
+  show(backBtn(), h('h1', null, '我的紀錄'), h('p', { class: 'sub' }, '讀取中…'));
+  const [st, feels] = await Promise.all([api('getMyStats'), api('getMyFeels')]);
+  const row = (a, b) => h('div', { class: 'stat' }, h('span', null, a), h('b', null, b));
+  show(backBtn(), h('h1', null, '我的紀錄'),
+    h('h2', null, '這一週'), h('div', { class: 'card' }, row('上課天數', st.weekClassDays), row('禪定天數', st.weekSitDays), row('禪定時間', st.weekSitMinutes + ' 分鐘')),
+    h('h2', null, '累積'), h('div', { class: 'card' }, row('上課天數', st.totalClassDays), row('禪定天數', st.totalSitDays), row('禪定時間', st.totalSitMinutes + ' 分鐘')),
+    btn('值得紀念的一刻', () => go(milestones)),
+    btn('我的接引', () => go(guide)),
+    h('h2', null, '我的感想'),
+    feels.length ? feels.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text))) : h('p', { class: 'muted' }, '還沒有紀錄'));
+}
+
+async function milestones() {
+  show(backBtn(), h('h1', null, '值得紀念的一刻'), h('p', { class: 'sub' }, '讀取中…'));
+  const [list, shared] = await Promise.all([api('getMyMilestones'), api('getMilestonesSharedWithMe'), api('listShareablePeople').then(p => (PEOPLE = p))]);
+  const d = h('input', { type: 'date', value: todayStr() });
+  const ta = h('textarea', { placeholder: '寫下這一刻' });
+  const tips = ['我學會腹式呼吸', '我第一次專注到脈輪', '第一次接引到人'];
+  const sb = shareBoxes([]);
+  const who = arr => arr.map(x => (PEOPLE.find(p => p.email === x.toLowerCase()) || {}).name || x).join('、');
+  show(backBtn(), h('h1', null, '值得紀念的一刻'),
+    h('p', { class: 'sub' }, '預設只有您自己看得到'),
+    h('div', { class: 'card' }, h('div', { class: 'muted' }, '日期'), d,
+      h('div', { class: 'muted' }, '點一下可以帶入，也可以自己寫'),
+      tips.map(t => btn(t, () => { ta.value = t; }, 'small ghost')), ta,
+      h('div', { class: 'muted' }, '要分享給誰？不勾就只有自己看得到'), sb,
+      btn('儲存', async () => { await api('saveMilestone', d.value, ta.value, picked(sb, 'sh')); toast('已記下'); milestones(); })),
+    h('h2', null, '我的紀念'),
+    list.length ? list.map(x => milestoneCard(x, who)) : h('p', { class: 'muted' }, '還沒有紀錄'),
+    shared.length ? [h('h2', null, '別人分享給我的'), shared.map(x => h('div', { class: 'card' }, h('div', { class: 'muted' }, x.owner + '　' + x.date), h('div', { style: 'white-space:pre-wrap' }, x.text)))] : null);
+}
+function milestoneCard(x, who) {
+  const box = h('div', { class: 'card' });
+  const view = () => {
+    const shBox = shareBoxes(x.shared); shBox.style.display = 'none';
+    let delAsk = false;
+    const delBtn = btn('刪除', async () => {
+      if (!delAsk) { delAsk = true; delBtn.textContent = '再按一次確定刪除'; delBtn.classList.add('warn'); return; }
+      await api('deleteMilestone', x.id); milestones();
+    }, 'small ghost');
+    box.replaceChildren(h('div', { class: 'muted' }, x.date), h('div', { style: 'white-space:pre-wrap' }, x.text),
+      h('div', { class: 'muted' }, x.shared.length ? '已分享給：' + who(x.shared) : '只有自己看得到'),
+      btn('修改', edit, 'small ghost'),
+      btn('調整分享', () => { shBox.style.display = shBox.style.display === 'none' ? 'block' : 'none'; }, 'small ghost'), delBtn, shBox,
+      btn('儲存分享設定', async () => { await api('setMilestoneShare', x.id, picked(shBox, 'sh')); toast('已更新'); milestones(); }, 'small'));
+  };
+  const edit = () => {
+    const d = h('input', { type: 'date', value: x.date }), t = h('textarea'); t.value = x.text;
+    box.replaceChildren(d, t,
+      btn('儲存修改', async () => { await api('updateMilestone', x.id, d.value, t.value); milestones(); }, 'small'),
+      btn('取消', view, 'small ghost'));
+  };
+  view();
+  return box;
+}
+
+let PEOPLE = [];
+function shareBoxes(current) {
+  const opts = ['組長', '會館負責人', '行政助理'].map(r => ({ value: r, label: r }))
+    .concat(PEOPLE.map(p => ({ value: p.email, label: p.name })));
+  const box = h('div', null, checks(opts, 'sh'));
+  box.querySelectorAll('input').forEach(i => { if ((current || []).map(x => x.toLowerCase()).includes(i.value.toLowerCase())) i.checked = true; });
+  return box;
+}
+async function guide() {
+  show(backBtn(), h('h1', null, '我的接引'), h('p', { class: 'sub' }, '讀取中…'));
+  const [list, shared] = await Promise.all([api('listGuide'), api('getSharedWithMe'), api('listShareablePeople').then(p => (PEOPLE = p))]);
+  const nm = h('input', { type: 'text', placeholder: '想接引的人的名字' });
+  const q = h('input', { type: 'text', placeholder: '搜尋名字或紀錄' });
+  const out = h('div');
+  const render = () => {
+    const k = q.value.trim();
+    out.replaceChildren(...list.filter(p => !k || p.name.includes(k) || p.logs.some(l => l.note.includes(k)))
+      .map(p => h('div', { class: 'card' }, h('b', null, p.name), h('span', { class: 'tag' }, p.logs.length + ' 筆'),
+        h('div', null, btn('查看與記錄', () => go(person, p.name), 'small')))));
+    if (!out.children.length) out.append(h('p', { class: 'muted' }, '沒有符合的人'));
+  };
+  q.oninput = render; render();
+  show(backBtn(), h('h1', null, '我的接引'),
+    h('div', { class: 'card' }, nm, btn('新增一位', async () => { if (!nm.value.trim()) return; await api('addGuidePerson', nm.value.trim()); guide(); })),
+    q, out,
+    shared.length ? [h('h2', null, '別人分享給我的'), shared.map(s => h('div', { class: 'card' }, h('div', { class: 'muted' }, s.owner + '　' + s.date), h('b', null, s.name + '（' + s.kind + '）'), h('div', null, s.note)))] : null);
+}
+async function person(name) {
+  show(backBtn(), h('h1', null, name), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('listGuide');
+  const p = list.find(x => x.name === name) || { name, shared: [], logs: [] };
+  const date = h('input', { type: 'date', value: todayStr() });
+  const kind = h('select', null, h('option', null, '聯絡'), h('option', null, '感想'));
+  const note = h('textarea', { placeholder: '聯絡狀況或感想' });
+  const sb = shareBoxes([]);
+  const wholeBox = shareBoxes(p.shared);
+  const logs = p.logs.slice().sort((a, b) => b.date.localeCompare(a.date));
+  show(backBtn(), h('h1', null, name),
+    h('div', { class: 'card' }, h('b', null, '新增紀錄（可補填過去日期）'), date, kind, note,
+      h('div', { class: 'muted' }, '這筆紀錄要分享給誰？不勾就只有自己看得到'), sb,
+      btn('儲存', async () => { if (!note.value.trim()) return toast('還沒有寫內容'); await api('addGuideLog', name, date.value, kind.value, note.value.trim(), picked(sb, 'sh')); person(name); })),
+    h('div', { class: 'card' }, h('b', null, '整個人的紀錄分享給'), h('div', { class: 'muted' }, '包含之後新增的紀錄；全部取消勾選就是收回'), wholeBox,
+      btn('更新分享', async () => { await api('setPersonShare', name, picked(wholeBox, 'sh')); toast('已更新'); }, 'small')),
+    h('h2', null, '過去紀錄'),
+    logs.length ? logs.map(l => {
+      const lb = shareBoxes(l.shared); lb.style.display = 'none';
+      return h('div', { class: 'card' }, h('div', { class: 'muted' }, l.date + '　' + l.kind), h('div', { style: 'white-space:pre-wrap' }, l.note),
+        h('div', { class: 'muted' }, l.shared.length ? '已分享給：' + l.shared.map(x => (PEOPLE.find(p => p.email === x.toLowerCase()) || {}).name || x).join('、') : '只有自己看得到'),
+        btn('調整分享', () => { lb.style.display = lb.style.display === 'none' ? 'block' : 'none'; }, 'small ghost'), lb,
+        btn('儲存分享設定', async () => { await api('setLogShare', l.id, picked(lb, 'sh')); toast('已更新'); person(name); }, 'small'));
+    }) : h('p', { class: 'muted' }, '還沒有紀錄'));
+}
+
+// ───────── 關心名單（組長、會館負責人）─────────
+async function careScreen(who) {
+  show(h('h1', null, who === '組長' ? '我的師兄姐' : '關心名單'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('getNewcomers');
+  const need = list.filter(n => n.needCare);
+  show(h('h1', null, who === '組長' ? '我的師兄姐' : '關心名單'),
+    btn('幫忙點名', () => go(markScreen, ''), 'ghost'),
+    h('h2', null, '兩週沒來上課'),
+    need.length ? need.map(n => h('div', { class: 'card' }, h('b', null, n.name), h('div', { class: 'muted' }, '已 ' + n.daysSince + ' 天沒來'),
+      btn('已聯絡關心', async () => { await api('markContacted', n.email); careScreen(who); }, 'small'),
+      btn('其實有來', () => go(markScreen, n.email), 'small ghost'))) : h('p', { class: 'muted' }, '目前沒有需要關心的人'),
+    h('h2', null, '全部'),
+    list.map(n => h('div', { class: 'card' }, n.name, h('span', { class: 'tag' }, n.daysSince == null ? '尚無出勤' : n.daysSince + ' 天前來過'), n.contacted ? h('span', { class: 'tag' }, '已聯絡') : null)));
+}
+async function markScreen(pref) {
+  show(h('h1', null, '幫忙點名'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('getNewcomers');
+  const who = h('select', null, list.map(n => h('option', { value: n.email }, n.name)));
+  if (pref) who.value = pref;
+  const days = []; for (let i = 0; i <= 30; i++) { const d = new Date(); d.setDate(d.getDate() - i); days.push(localDate(d)); }
+  const dt = h('select', null, days.map((d, i) => h('option', { value: d }, (i === 0 ? '今天 ' : '') + fmtMD(d))));
+  show(h('h1', null, '幫忙點名'),
+    h('p', { class: 'sub' }, '師兄姐有來上課、但忘了按打卡時，在這裡補上（最多往前 30 天）'),
+    list.length ? [h('div', { class: 'muted' }, '哪一位'), who, h('div', { class: 'muted' }, '哪一天'), dt,
+      btn('這天有來上課', async () => { await api('markAttendance', who.value, dt.value); toast('已補上'); if (pref) back(); }),] : h('p', { class: 'sub' }, '沒有可以點名的師兄姐'));
+}
+
+// ───────── 行政助理 ─────────
+async function admin() {
+  const [pend, joins] = await Promise.all([api('pendingMakeups').catch(() => 0), api('pendingJoins').catch(() => 0)]);
+  show(h('h1', null, '行政助理'),
+    btn('發布公告', () => go(adminAnn)), btn('新增行事曆', () => go(adminCal)), btn('行事曆圖卡', () => go(adminCard)),
+    badgeBtn('成員與分配組長', () => go(adminMembers), joins),
+    badgeBtn('補課預約', () => go(adminMakeups), pend), btn('請假名單', () => go(adminLeaves)),
+    btn('幫忙點名', () => go(markScreen, ''), 'ghost'), btn('看組長畫面', () => go(careScreen, '組長'), 'ghost'));
+}
+function adminAnn() {
+  const t = h('input', { type: 'text', placeholder: '標題' });
+  const b = h('textarea', { placeholder: '內容' });
+  const ex = h('input', { type: 'datetime-local' });
+  show(backBtn(), h('h1', null, '發布公告'), t, b, h('div', { class: 'muted' }, '到期時間（過了就不再顯示，大家看不到這一行）'), ex,
+    btn('發布', async () => { if (!t.value || !ex.value) return toast('請填標題與到期時間'); await api('addAnnouncement', t.value, b.value, ex.value.replace('T', ' ') + ':00'); toast('已發布（不會推播）'); t.value = b.value = ''; }));
+}
+function adminCal() {
+  const t = h('input', { type: 'text', placeholder: '活動名稱' });
+  const d = h('input', { type: 'date' }), tm = h('input', { type: 'text', placeholder: '時間，例如 19:30' });
+  const ty = h('select', null, ['一般活動', '開會通知', '義工提醒'].map(x => h('option', null, x)));
+  const tg = h('div', null, checks(['師兄姐', '組長', '義工', '會館負責人', '行政助理'], 'tg'));
+  show(backBtn(), h('h1', null, '新增行事曆'), t, d, tm, ty,
+    h('div', { class: 'muted' }, '開會通知／義工提醒要通知誰？（沒有預設，請自己勾選）'), tg,
+    btn('新增', async () => {
+      if (!t.value || !d.value) return toast('請填名稱與日期');
+      const tgs = picked(tg, 'tg');
+      if (ty.value !== '一般活動' && !tgs.length) return toast('請勾選要通知的對象');
+      await api('addEvent', t.value, d.value, tm.value, ty.value, ty.value === '一般活動' ? [] : tgs); toast('已新增'); t.value = '';
+    }));
+}
+async function adminAtt() {
+  const st = await api('getAttendanceStatus');
+  const d = h('input', { type: 'date', value: st.date || todayStr() });
+  const list = await api('getNewcomers');
+  show(backBtn(), h('h1', null, '出勤資料與提醒'),
+    h('div', { class: 'card' }, '出勤資料更新到：', h('b', null, st.date || '尚未設定'), h('div', { class: 'muted' }, st.fresh ? '資料夠新，兩週沒來會自動提醒' : '超過 7 天沒更新，只能手動提醒')),
+    h('div', { class: 'muted' }, '把出勤資料貼到試算表「出勤」後，在這裡設定更新到哪一天'), d,
+    btn('設定更新日期', async () => { await api('setAttendanceUpdated', d.value); adminAtt(); }),
+    h('h2', null, '手動提醒（兩週沒來、且資料太舊時）'),
+    list.filter(n => n.canManualRemind).map(n => h('div', { class: 'card' }, n.name + '　' + n.daysSince + ' 天沒來',
+      btn('提醒負責的人', async () => { await api('manualRemind', n.email); toast('已建立提醒'); adminAtt(); }, 'small'))));
+}
+async function adminMembers() {
+  show(backBtn(), h('h1', null, '成員'), h('p', { class: 'sub' }, '讀取中…'));
+  const ms = await api('listMembers');
+  const leaders = ms.filter(m => m.roles.includes('組長'));
+  const joins = await api('listJoinRequests').catch(() => []);
+  show(backBtn(), h('h1', null, '成員'),
+    joins.length ? h('div', { class: 'card' }, h('b', null, '等待加入（' + joins.length + '）'), h('div', { class: 'muted' }, '核對是不是會館的師兄姐，再按「核准」。核准後可以在下面設定身分和班別。'),
+      joins.map(j => h('div', { style: 'border-top:1px solid var(--line);padding-top:8px;margin-top:8px' },
+        h('b', null, j.name), h('span', { class: 'muted' }, '　LINE 名稱：' + j.lineName + '　' + j.date),
+        h('div', { class: 'row' },
+          btn('核准', async () => { await api('approveJoin', j.id); toast('已核准'); adminMembers(); }, 'small'),
+          btn('不通過', async () => { await api('rejectJoin', j.id); adminMembers(); }, 'small ghost'))))) : h('p', { class: 'muted' }, '目前沒有等待加入的人'),
+    ms.map(m => {
+      const sel = h('select', null, h('option', { value: '' }, '（暫無組長）'), leaders.map(l => h('option', { value: l.email }, l.name)));
+      sel.value = m.leader;
+      const cb = h('div', null, checks(CLASS_OPTS, 'mc'));
+      cb.querySelectorAll('input').forEach(i => { i.checked = m.classes.includes(i.value); });
+      const ALL = ['師兄姐', '組長', '義工', '會館負責人', '行政助理'];
+      const me = m.email === ME.email;
+      const rb = h('div', null, checks(ALL, 'rr'));
+      rb.querySelectorAll('input').forEach(i => { i.checked = m.roles.includes(i.value); i.disabled = me; });
+      let ask = false;
+      const saveRole = h('button', { class: 'btn small', onclick: async () => {
+        const now = picked(rb, 'rr');
+        if (!now.length) return toast('至少要有一個身分');
+        const admin = now.includes('行政助理') !== m.roles.includes('行政助理');
+        if (admin && !ask) { ask = true; saveRole.textContent = now.includes('行政助理') ? '確定？他將能看到所有人的資料，再按一次' : '確定收回行政助理身分？再按一次'; saveRole.classList.add('warn'); return; }
+        await api('setMemberRoles', m.email, now); toast('已儲存，他重新打開 app 就會生效'); adminMembers();
+      } }, '儲存身分');
+      return h('div', { class: 'card' }, h('b', null, m.name), h('span', { class: 'tag' }, m.roles.join('、')),
+        h('div', { class: 'muted' }, me ? '身分（不能修改自己的）' : '身分（可複選）'), rb, me ? null : saveRole,
+        m.roles.includes('師兄姐') ? [h('div', { class: 'muted' }, '分配組長'), sel, btn('儲存組長', async () => { await api('assignLeader', m.email, sel.value); toast('已儲存'); }, 'small'),
+          h('div', { class: 'muted' }, '報名的班（沒勾 = 還沒設定，他會看到「請聯絡會館」；六個班都上就全部勾選）'), cb, btn('儲存班別', async () => { await api('setMemberClasses', m.email, picked(cb, 'mc')); toast('已儲存'); }, 'small')] : null);
+    }));
+}
+async function adminMakeups() {
+  show(backBtn(), h('h1', null, '補課預約'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('listMakeups');
+  show(backBtn(), h('h1', null, '補課預約'),
+    list.length ? list.map(x => {
+      const d = h('input', { type: 'date', value: x.date || x.wantDate }), tm = h('input', { type: 'text', placeholder: '時間，例如 14:00', value: x.time });
+      return h('div', { class: 'card' }, h('b', null, x.name), h('span', { class: 'tag' }, x.status),
+        h('div', null, '希望：' + fmtMD(x.wantDate) + ' ' + x.wantTime), x.note ? h('div', { class: 'muted' }, x.note) : null,
+        h('div', { class: 'muted' }, '安排的日期與時間'), d, tm,
+        btn('確認安排', async () => { await api('confirmMakeup', x.id, d.value, tm.value); toast('已安排'); adminMakeups(); }, 'small'),
+        x.status === '已安排' ? btn('已完成補課', async () => { await api('completeMakeup', x.id); toast('已記錄上課'); adminMakeups(); }, 'small ghost') : null,
+        btn('取消', async () => { await api('cancelMakeup', x.id); adminMakeups(); }, 'small ghost'));
+    }) : h('p', { class: 'sub' }, '目前沒有等待安排的預約'));
+}
+function resizeToJpeg(file, maxW) {
+  return new Promise((ok, no) => {
+    const fr = new FileReader();
+    fr.onerror = () => no(new Error('讀不到這個檔案'));
+    fr.onload = () => {
+      const im = new Image();
+      im.onerror = () => no(new Error('這不是圖片'));
+      im.onload = () => {
+        const r = Math.min(1, maxW / im.width), c = document.createElement('canvas');
+        c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        let q = 0.85, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 1400000 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        ok(out);
+      };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function adminCard() {
+  show(backBtn(), h('h1', null, '行事曆圖卡'), h('p', { class: 'sub' }, '讀取中…'));
+  const cur = await api('getCalendarCard');
+  const f = h('input', { type: 'file', accept: 'image/*' });
+  const pv = h('img', { class: 'cardimg', style: 'display:none' });
+  let data = '';
+  f.onchange = async () => {
+    if (!f.files[0]) return;
+    try { data = await resizeToJpeg(f.files[0], 1400); pv.src = data; pv.style.display = 'block'; } catch (e) { toast(e.message); }
+  };
+  show(backBtn(), h('h1', null, '行事曆圖卡'),
+    h('p', { class: 'sub' }, '上傳新的圖片，就會取代舊的'),
+    h('b', null, '目前的圖卡'), cur ? h('img', { class: 'cardimg', src: cur }) : h('p', { class: 'muted' }, '還沒有圖卡'),
+    h('h2', null, '選擇新圖片'), f, pv,
+    btn('上傳並取代', async () => { if (!data) return toast('請先選擇圖片'); await api('setCalendarCard', data); toast('已更新'); adminCard(); }),
+    cur ? btn('移除圖卡', async () => { await api('removeCalendarCard'); adminCard(); }, 'ghost') : null);
+}
+async function adminLeaves() {
+  const l = await api('listLeaves');
+  show(backBtn(), h('h1', null, '請假名單'), l.length ? l.slice().reverse().map(x => h('div', { class: 'card' }, x.name + '　' + fmtMD(x.date))) : h('p', { class: 'sub' }, '目前沒有人請假'));
+}
+async function adminQs() {
+  const l = await api('listQuestions');
+  show(backBtn(), h('h1', null, '大家的提問'), l.length ? l.slice().reverse().map(x => h('div', { class: 'card' }, h('div', { class: 'muted' }, x.date), x.text)) : h('p', { class: 'sub' }, '目前沒有提問'));
+}
+
+// ───────── 組長交流討論區 ─────────
+async function discuss() {
+  show(backBtn(), h('h1', null, '組長交流討論區'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('listThreads');
+  const can = has('組長') || has('行政助理') || has('會館負責人');
+  show(backBtn(), h('h1', null, '組長交流討論區'),
+    can ? btn('發起新討論', () => go(newThread)) : null,
+    list.length ? list.map(t => h('div', { class: 'card' }, h('b', null, t.title), h('div', { class: 'muted' }, '參與：' + t.who.join('、') + '　' + t.count + ' 則'),
+      btn('進入', () => go(thread, t.id), 'small'))) : h('p', { class: 'sub' }, '目前沒有討論'));
+}
+async function newThread() {
+  show(backBtn(), h('h1', null, '發起討論'), h('p', { class: 'sub' }, '讀取中…'));
+  const members = await api('listMembersForInvite');
+  const t = h('input', { type: 'text', placeholder: '主題' });
+  const tx = h('textarea', { placeholder: '想說的話' });
+  const roles = h('div', null, checks(['組長', '義工', '師兄姐', '會館負責人', '行政助理'], 'tr'));
+  const ppl = h('div', null, checks(members.map(m => ({ value: m.email, label: m.name })), 'tp'));
+  show(backBtn(), h('h1', null, '發起討論'), t, tx,
+    h('b', null, '邀請哪些身分？'), roles, h('b', null, '邀請指定的人'), ppl,
+    btn('建立', async () => { await api('createThread', t.value, tx.value, picked(roles, 'tr'), picked(ppl, 'tp')); stack.pop(); go(discuss); }));
+}
+async function thread(id) {
+  show(backBtn(), h('h1', null, '討論'), h('p', { class: 'sub' }, '讀取中…'));
+  const t = await api('getThread', id);
+  const ta = h('textarea', { placeholder: '回覆' });
+  show(backBtn(), h('h1', null, t.title),
+    t.posts.map(p => h('div', { class: 'card' }, h('div', { class: 'muted' }, p.who + '　' + p.date), h('div', { style: 'white-space:pre-wrap' }, p.text))),
+    ta, btn('送出', async () => { if (!ta.value.trim()) return; await api('replyThread', id, ta.value.trim()); thread(id); }));
+}
+
+// ───────── 啟動 ─────────
+function joinScreen(m) {
+  barMode = 'none';
+  if (m.pending) {
+    show(h('h1', null, '南勢角禪宗印心會館'), h('p', { class: 'sub' }, '已經送出，請等行政助理核准。核准後，請回到這裡按下面的按鈕。'),
+      btn('我已經被核准了，重新進入', () => location.reload()), h('div', { style: 'margin-top:16px' }, callLink()));
+    return;
+  }
+  const nm = h('input', { type: 'text', placeholder: '請輸入您的姓名', maxlength: 30 });
+  show(h('h1', null, '歡迎'), h('p', { class: 'sub' }, '第一次使用，請輸入您的姓名，送出後等行政助理核准。'), nm,
+    btn('送出', async () => { if (!nm.value.trim()) return toast('請先輸入姓名'); await api('requestJoin', nm.value.trim()); joinScreen({ pending: true }); }),
+    h('div', { style: 'margin-top:16px' }, callLink()));
+}
+show(h('h1', null, '南勢角禪宗印心會館'), h('p', { class: 'sub' }, '載入中…'));
+lineLogin().then(() => api('getMe')).then(m => {
+  ME = m; applyFont();
+  if (m.unbound) joinScreen(m);
+  else home();
+}).catch(() => show(h('p', { class: 'sub' }, '無法讀取，請重新開啟'), btn('重新整理', () => location.reload())));
+</script>
+</body>
+</html>
