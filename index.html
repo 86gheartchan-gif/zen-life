@@ -757,11 +757,14 @@ function joinScreen(m) {
     h('div', { style: 'margin-top:16px' }, callLink()));
 }
 show(h('h1', null, '南勢角禪宗印心會館'), h('p', { class: 'sub' }, '載入中…'));
-lineLogin().then(() => api('getMe')).then(m => {
+let bootStep = 'LINE 登入';
+lineLogin().then(() => { bootStep = '讀取資料'; return api('getMe'); }).then(m => {
   ME = m; applyFont();
   if (m.unbound) joinScreen(m);
   else home();
-}).catch(() => show(h('p', { class: 'sub' }, '無法讀取，請重新開啟'), btn('重新整理', () => location.reload())));
+}).catch(e => show(h('p', { class: 'sub' }, '無法讀取，請重新開啟'),
+  h('p', { class: 'muted' }, '（' + bootStep + '：' + ((e && (e.message || e.code)) || String(e)) + '）'),
+  btn('重新整理', () => location.reload())));
 </script>
 </body>
 </html>
