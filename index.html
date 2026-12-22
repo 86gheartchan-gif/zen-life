@@ -655,12 +655,13 @@ async function care() {
 
 async function milestones() {
   show(backBtn(), h('h1', null, '值得紀念的一刻'), h('p', { class: 'sub' }, '讀取中…'));
-  const [list, shared] = await Promise.all([api('getMyMilestones'), api('getMilestonesSharedWithMe'), api('listShareablePeople').then(p => (PEOPLE = p))]);
+  const [list, shared] = await Promise.all([api('getMyMilestones'), api('getMilestonesSharedWithMe')]);
+  await loadPeople(...list.map(x => x.shared));
   const d = h('input', { type: 'date', value: todayStr() });
   const ta = h('textarea', { placeholder: '寫下這一刻' });
   const tips = ['我學會腹式呼吸', '我第一次專注到脈輪', '第一次接引到人'];
   const sb = shareBoxes([]);
-  const who = arr => arr.map(x => (PEOPLE.find(p => p.email === x.toLowerCase()) || {}).name || x).join('、');
+  const who = arr => arr.map(nameOf).join('、');
   show(backBtn(), h('h1', null, '值得紀念的一刻'),
     h('p', { class: 'sub' }, '預設只有您自己看得到'),
     h('div', { class: 'card' }, h('div', { class: 'muted' }, '日期'), d,
@@ -697,17 +698,45 @@ function milestoneCard(x, who) {
   return box;
 }
 
-let PEOPLE = [];
+let PEOPLE = [], NAMEMAP = {};
+const nameOf = e => (PEOPLE.find(p => p.email === String(e).toLowerCase()) || {}).name || NAMEMAP[String(e).toLowerCase()] || e;
+// 載入「我的組長」，並把已分享出去的人的姓名查好（顯示用）
+async function loadPeople(...lists) {
+  PEOPLE = await api('listShareablePeople');
+  const unknown = [...new Set([].concat(...lists).filter(x => x && x.includes('@') === false && !['組長', '會館負責人', '行政助理'].includes(x)).map(x => x.toLowerCase()))].filter(e => !PEOPLE.some(p => p.email === e) && !NAMEMAP[e]);
+  if (unknown.length) { try { Object.assign(NAMEMAP, await api('resolveNames', unknown)); } catch (e) {} }
+}
+// 分享對象：預設只有「我的組長、行政助理、會館負責人」，其他人用名字搜尋；已勾選的不會因為再搜尋而消失
 function shareBoxes(current) {
-  const opts = ['組長', '會館負責人', '行政助理'].map(r => ({ value: r, label: r }))
-    .concat(PEOPLE.map(p => ({ value: p.email, label: p.name })));
-  const box = h('div', null, checks(opts, 'sh'));
-  box.querySelectorAll('input').forEach(i => { if ((current || []).map(x => x.toLowerCase()).includes(i.value.toLowerCase())) i.checked = true; });
-  return box;
+  const cur = (current || []).map(x => x.toLowerCase());
+  const base = [{ value: '行政助理', label: '行政助理' }, { value: '會館負責人', label: '會館負責人' }]
+    .concat(PEOPLE.map(p => ({ value: p.email, label: '我的組長（' + p.name + '）' })));
+  cur.forEach(v => { if (!base.some(o => o.value.toLowerCase() === v)) base.push({ value: v, label: v === '組長' ? '所有組長（原本的設定）' : nameOf(v) }); });
+  const list = h('div', null, checks(base, 'sh'));
+  const add = o => { if (![...list.querySelectorAll('input')].some(i => i.value.toLowerCase() === o.value.toLowerCase())) list.append(...checks([o], 'sh')); };
+  list.querySelectorAll('input').forEach(i => { if (cur.includes(i.value.toLowerCase())) i.checked = true; });
+  const q = h('input', { type: 'text', placeholder: '想分享給其他人？輸入名字搜尋' });
+  const res = h('div', { class: 'muted' });
+  let timer = null, seq = 0;
+  q.oninput = () => {
+    clearTimeout(timer); const k = q.value.trim();
+    if (!k) { res.textContent = ''; return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await api('searchPeople', k);
+        if (my !== seq) return;
+        res.textContent = r.length ? '找到 ' + r.length + ' 位，已加到上面的名單，請勾選' : '找不到這個名字';
+        r.forEach(p => { NAMEMAP[p.email] = p.name; add({ value: p.email, label: p.name }); });
+      } catch (e) {}
+    }, 350);
+  };
+  return h('div', null, list, q, res);
 }
 async function guide() {
   show(backBtn(), h('h1', null, '我的接引'), h('p', { class: 'sub' }, '讀取中…'));
-  const [list, shared] = await Promise.all([api('listGuide'), api('getSharedWithMe'), api('listShareablePeople').then(p => (PEOPLE = p))]);
+  const [list, shared] = await Promise.all([api('listGuide'), api('getSharedWithMe')]);
+  await loadPeople(...list.map(x => x.shared), ...list.flatMap(x => x.logs.map(l => l.shared)));
   const nm = h('input', { type: 'text', placeholder: '想接引的人的名字' });
   const q = h('input', { type: 'text', placeholder: '搜尋名字或紀錄' });
   const out = h('div');
@@ -724,10 +753,15 @@ async function guide() {
     q, out,
     shared.length ? [h('h2', null, '別人分享給我的'), shared.map(s => h('div', { class: 'card' }, h('div', { class: 'muted' }, s.owner + '　' + s.date), h('b', null, s.name + '（' + s.kind + '）'), h('div', null, s.note)))] : null);
 }
+function twoStepBtn(label, sure, fn) {
+  let ask = false; const b = h('button', { class: 'btn warn small', onclick: () => { if (!ask) { ask = true; b.textContent = sure; return; } return fn(); } }, label); return b;
+}
+function go2guide() { back(); }
 async function person(name) {
   show(backBtn(), h('h1', null, name), h('p', { class: 'sub' }, '讀取中…'));
   const list = await api('listGuide');
   const p = list.find(x => x.name === name) || { name, shared: [], logs: [] };
+  await loadPeople(p.shared, ...p.logs.map(l => l.shared));
   const date = h('input', { type: 'date', value: todayStr() });
   const kind = h('select', null, h('option', null, '聯絡'), h('option', null, '感想'));
   const note = h('textarea', { placeholder: '聯絡狀況或感想' });
@@ -744,10 +778,13 @@ async function person(name) {
     logs.length ? logs.map(l => {
       const lb = shareBoxes(l.shared); lb.style.display = 'none';
       return h('div', { class: 'card' }, h('div', { class: 'muted' }, l.date + '　' + l.kind), h('div', { style: 'white-space:pre-wrap' }, l.note),
-        h('div', { class: 'muted' }, l.shared.length ? '已分享給：' + l.shared.map(x => (PEOPLE.find(p => p.email === x.toLowerCase()) || {}).name || x).join('、') : '只有自己看得到'),
+        h('div', { class: 'muted' }, l.shared.length ? '已分享給：' + l.shared.map(nameOf).join('、') : '只有自己看得到'),
         btn('調整分享', () => { lb.style.display = lb.style.display === 'none' ? 'block' : 'none'; }, 'small ghost'), lb,
-        btn('儲存分享設定', async () => { await api('setLogShare', l.id, picked(lb, 'sh')); toast('已更新'); person(name); }, 'small'));
-    }) : h('p', { class: 'muted' }, '還沒有紀錄'));
+        btn('儲存分享設定', async () => { await api('setLogShare', l.id, picked(lb, 'sh')); toast('已更新'); person(name); }, 'small'),
+        twoStepBtn('刪除這筆紀錄', '確定刪除？分享出去的也會一起消失。再按一次', async () => { await api('deleteGuideLog', l.id); toast('已刪除'); person(name); }));
+    }) : h('p', { class: 'muted' }, '還沒有紀錄'),
+    h('h2', null, '刪除'), h('p', { class: 'muted' }, '會刪掉這個人和他所有的紀錄，已分享給別人的也會一起消失，無法復原。'),
+    twoStepBtn('刪除這個人和所有紀錄', '真的要全部刪除嗎？再按一次', async () => { await api('deleteGuidePerson', name); toast('已刪除'); go2guide(); }));
 }
 
 // ───────── 關心名單（組長、會館負責人）─────────
