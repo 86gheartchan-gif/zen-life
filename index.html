@@ -149,7 +149,7 @@ async function lineLogin() {
 function relogin() { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
 // ───────── 呼叫後台（讀取類的結果先記在手機上 45 秒，再按一次就是秒開；只要有寫入就全部清掉）─────────
 let READY = null;                                   // 登入完成才呼叫後台
-const READS = new Set(['getVideoCard', 'getHomeHints', 'getReview', 'getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
+const READS = new Set(['getVideoCard', 'getSummary', 'listCare', 'getHomeHints', 'getReview', 'getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
   'getMyMilestones', 'getMilestonesSharedWithMe', 'listShareablePeople', 'listGuide', 'getSharedWithMe', 'getNewcomers', 'discussionEntry',
   'listBoards', 'listBoardThreads', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
   'myQuestions', 'receivedQuestions', 'getQuestion', 'questionBadge', 'getStreak', 'listMembers', 'getClassList', 'listJoinRequests',
@@ -570,21 +570,87 @@ async function received() {
 }
 
 // ───────── 我的紀錄與接引 ─────────
+// 小結的鼓勵語：只講進步和付出，不比較別人，沒進步也不說重話
+function weekMsg(c, p) {
+  const out = [];
+  if (c.sitDays > p.sitDays) out.push('禪定天數比上週多了 ' + (c.sitDays - p.sitDays) + ' 天');
+  if (c.sitMinutes > p.sitMinutes && p.sitMinutes > 0) out.push('禪定時間比上週多了 ' + (c.sitMinutes - p.sitMinutes) + ' 分鐘');
+  if (c.care > 0) out.push('關心了別人 ' + c.care + ' 次，很溫暖');
+  if (out.length) return out.join('；') + '。';
+  if (!c.sitDays && !c.classDays && !c.care) return '這週還沒開始，隨時都可以開始。';
+  return '持續精進，很好。';
+}
+function monthMsg(c, p) {
+  if (!c.sitDays && !c.classDays && !c.care) return '這個月還沒有紀錄，隨時都可以開始。';
+  const out = ['這個月禪定 ' + c.sitDays + ' 天，共 ' + c.sitMinutes + ' 分鐘'];
+  if (c.classDays) out.push('上課 ' + c.classDays + ' 天');
+  if (c.care) out.push('關心別人 ' + c.care + ' 次');
+  let m = out.join('，') + '。';
+  if (c.sitDays > p.sitDays || c.sitMinutes > p.sitMinutes) m += '比上個月更精進了，繼續保持。'; else m += '謝謝您的用心，持續就是力量。';
+  return m;
+}
+function goalBar(label, cur, goal, unit) {
+  const done = cur >= goal;
+  return h('div', { style: 'margin:8px 0' }, h('div', { class: 'stat' }, h('span', null, label), h('b', null, cur + ' / ' + goal + ' ' + unit)),
+    h('div', { style: 'height:12px;border-radius:999px;background:#e8e0cf;overflow:hidden' }, h('div', { style: 'height:100%;width:' + Math.min(100, Math.round(cur * 100 / goal)) + '%;background:' + (done ? 'var(--main2)' : 'var(--main)') })),
+    done ? h('div', { class: 'muted', style: 'color:var(--main2)' }, '✓ 這週目標達成，很精進') : h('div', { class: 'muted' }, '還差 ' + (goal - cur) + ' ' + unit + '，下週繼續也沒關係'));
+}
 async function myrec() {
   show(backBtn(), h('h1', null, '我的紀錄'), h('p', { class: 'sub' }, '讀取中…'));
-  const [st, feels, rv] = await Promise.all([api('getMyStats'), api('getMyFeels'), api('getReview').catch(() => ({ items: [] }))]);
+  const [st, feels, rv, sm] = await Promise.all([api('getMyStats'), api('getMyFeels'), api('getReview').catch(() => ({ items: [] })), api('getSummary')]);
   const row = (a, b) => h('div', { class: 'stat' }, h('span', null, a), h('b', null, b));
   const n = st.feelCount || 0, tree = n >= 15 ? '🌳🌸' : n >= 7 ? '🌳' : n >= 3 ? '🌿' : n >= 1 ? '🌱' : '';
   const next = n >= 15 ? '' : n >= 7 ? 15 : n >= 3 ? 7 : n >= 1 ? 3 : 1;
+  const w = sm.week.cur, g = sm.goals, hasGoal = g.days || g.minutes || g.care;
+  const delFeel = f => { let ask = false; const b = h('button', { class: 'btn warn small', onclick: () => {
+    if (!ask) { ask = true; b.textContent = '確定刪除？無法復原。再按一次'; return; }
+    return api('deleteMyFeel', f.id).then(() => { toast('已刪除'); myrec(); });
+  } }, '刪除'); return b; };
   show(backBtn(), h('h1', null, '我的紀錄'),
-    h('h2', null, '這一週'), h('div', { class: 'card' }, row('上課天數', st.weekClassDays), row('禪定天數', st.weekSitDays), row('禪定時間', st.weekSitMinutes + ' 分鐘')),
+    btn('🤝 今天我關心了別人', () => go(care)),
+    h('h2', null, '這一週'), h('div', { class: 'card' }, row('禪定天數', w.sitDays), row('禪定時間', w.sitMinutes + ' 分鐘'), row('上課天數', w.classDays), row('關心別人', w.care + ' 次'),
+      h('div', { class: 'muted', style: 'margin-top:6px' }, weekMsg(w, sm.week.prev))),
+    h('h2', null, '我的目標（每週）'),
+    h('div', { class: 'card' }, hasGoal ? [g.days ? goalBar('禪定天數', w.sitDays, g.days, '天') : null, g.minutes ? goalBar('禪定時間', w.sitMinutes, g.minutes, '分鐘') : null, g.care ? goalBar('關心別人', w.care, g.care, '次') : null]
+      : h('p', { class: 'muted' }, '還沒有設定。自己定一個小目標，只有您自己看得到。'), btn(hasGoal ? '修改目標' : '設定目標', () => go(goalsEdit, g), 'small ghost')),
+    h('h2', null, sm.month.label + '回顧'), h('div', { class: 'card' }, row('禪定天數', sm.month.cur.sitDays), row('禪定時間', sm.month.cur.sitMinutes + ' 分鐘'), row('關心別人', sm.month.cur.care + ' 次'),
+      h('div', { class: 'muted', style: 'margin-top:6px' }, monthMsg(sm.month.cur, sm.month.prev))),
     h('h2', null, '累積'), h('div', { class: 'card' }, row('上課天數', st.totalClassDays), row('禪定天數', st.totalSitDays), row('禪定時間', st.totalSitMinutes + ' 分鐘')),
     h('div', { class: 'card center' }, h('div', { class: 'forest' }, tree || '🌰'), h('div', null, '感受樹：已寫 ', h('b', null, n), ' 篇感想'), next ? h('div', { class: 'muted' }, '再寫 ' + (next - n) + ' 篇會長大') : h('div', { class: 'muted' }, '已經開花了')),
     rv.items && rv.items.length ? [h('h2', null, rv.kind === 'month' ? '一個月前的您' : '以前的您'), rv.items.map(f => h('div', { class: 'card done' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text)))] : null,
     btn('值得紀念的一刻', () => go(milestones)),
     btn('我的接引', () => go(guide)),
     h('h2', null, '我的感想'), btn('寫今天的感想', () => go(ask, '感想'), 'small'),
-    feels.length ? feels.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text), btn('分享到討論區', () => go(shareFeel, f.text), 'small ghost'))) : h('p', { class: 'muted' }, '還沒有紀錄'));
+    feels.length ? feels.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text),
+      h('div', { class: 'row' }, btn('分享到討論區', () => go(shareFeel, f.text), 'small ghost'), delFeel(f)))) : h('p', { class: 'muted' }, '還沒有紀錄'));
+}
+function goalsEdit(g) {
+  const num = (v, ph) => h('input', { type: 'number', inputmode: 'numeric', min: '0', placeholder: ph, value: v || '' });
+  const d = num(g.days, '例如 5'), m = num(g.minutes, '例如 100'), c = num(g.care, '例如 3');
+  show(backBtn(), h('h1', null, '我的目標'), h('p', { class: 'sub' }, '每週的小目標。留空或填 0，就是不設這一項。只有您自己看得到，也不會推播提醒。'),
+    h('div', { class: 'muted' }, '每週禪定幾天（最多 7）'), d, h('div', { class: 'muted' }, '每週禪定共幾分鐘'), m, h('div', { class: 'muted' }, '每週關心別人幾次'), c,
+    btn('儲存', async () => { await api('setGoals', Number(d.value) || 0, Number(m.value) || 0, Number(c.value) || 0); toast('已儲存'); back(); }));
+}
+async function care() {
+  show(backBtn(), h('h1', null, '今天我關心了別人'), h('p', { class: 'sub' }, '讀取中…'));
+  const list = await api('listCare');
+  let kind = '';
+  const chips = h('div', { class: 'phr' }, ['打電話', 'LINE 問候', '當面關心', '陪同或協助'].map(k => {
+    const b = h('button', { class: 'fchip', onclick: () => { kind = kind === k ? '' : k; chips.querySelectorAll('button').forEach(x => { x.style.background = x.textContent === kind ? 'var(--main)' : ''; x.style.color = x.textContent === kind ? '#fff' : ''; }); } }, k);
+    return b;
+  }));
+  const note = h('input', { type: 'text', placeholder: '想多寫一句也可以（可以不寫，不用寫對方是誰）', maxlength: '100' });
+  const todayN = list.filter(x => x.date === todayStr()).length;
+  const delC = x => { let ask = false; const b = h('button', { class: 'btn warn small', onclick: () => {
+    if (!ask) { ask = true; b.textContent = '確定？再按一次'; return; }
+    return api('deleteCare', x.id).then(() => { toast('已刪除'); care(); });
+  } }, '刪除'); return b; };
+  show(backBtn(), h('h1', null, '今天我關心了別人'), h('p', { class: 'sub' }, '關心別人也是修行。只有您自己看得到，不會記錄對方是誰。'),
+    todayN ? h('div', { class: 'card done' }, '今天已經記了 ' + todayN + ' 次，謝謝您的用心') : null,
+    h('div', { class: 'muted' }, '用什麼方式？（可以不選）'), chips, note,
+    btn('記下來', async () => { await api('logCare', kind, note.value.trim()); toast('已記下，謝謝您的關心'); care(); }),
+    h('h2', null, '最近的紀錄'),
+    list.length ? list.map(x => h('div', { class: 'card' }, h('div', { class: 'muted' }, fmtMD(x.date) + (x.kind ? '　' + x.kind : '')), x.note ? h('div', null, x.note) : null, delC(x))) : h('p', { class: 'muted' }, '還沒有紀錄'));
 }
 
 async function milestones() {
@@ -1124,7 +1190,9 @@ async function boardAdmin() {
   show(h('h1', null, '管理看板'), h('p', { class: 'sub' }, '可以新增、改名、改哪些身分能進'),
     btn('新增看板', () => go(boardEdit, null)),
     d.boards.filter(b => b.id !== 'legacy').map(b => h('div', { class: 'card' }, h('b', null, b.name), b.desc ? h('div', null, b.desc) : h('div', { class: 'muted' }, '（沒有說明）'), h('div', { class: 'muted' }, '可進：' + b.roles.join('、') + '　' + b.count + ' 個主題' + (b.anon ? '　可匿名' : '')),
-      btn('修改', () => go(boardEdit, b), 'small ghost'))));
+      h('div', { class: 'row' }, btn('修改', () => go(boardEdit, b), 'small ghost'),
+        btn('↑ 上移', async () => { await api('moveBoard', b.id, 'up'); boardAdmin(); }, 'small ghost'),
+        btn('↓ 下移', async () => { await api('moveBoard', b.id, 'down'); boardAdmin(); }, 'small ghost')))));
 }
 function boardEdit(b) {
   const nm = h('input', { type: 'text', placeholder: '看板名稱（20 字以內）', maxlength: '20', value: b ? b.name : '' });
