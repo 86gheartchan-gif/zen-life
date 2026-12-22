@@ -37,6 +37,13 @@ button{font:inherit;cursor:pointer}
 .vthumb{position:relative;display:block;width:100%;margin:8px 0 0;padding:0;border:0;background:none}
 .vthumb img{width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
 .vthumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);color:#fff;border-radius:999px;padding:8px 20px;font-size:20px;white-space:nowrap}
+.phr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.dmgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.dmitem{padding:6px;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;display:block}
+.dmitem img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block;background:#eee}
+.dmitem b{display:block;font-size:16px;margin-top:4px}.dmitem span{font-size:14px;color:var(--sub)}
+.hint2{width:100%;margin:8px 0 0;padding:10px 14px;font-size:17px;text-align:left;border:1px dashed var(--main);border-radius:12px;background:#f1f6f1;color:var(--ink)}
+.hid{opacity:.6;border-style:dashed}
 .hubhead{position:relative}
 .chatbtn{position:absolute;right:0;top:2px;margin:0;padding:2px 6px;border:0;background:transparent;color:var(--sub);display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .chatbtn .ci{font-size:26px}
@@ -146,7 +153,7 @@ async function lineLogin() {
 function relogin() { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
 // ───────── 呼叫後台（讀取類的結果先記在手機上 45 秒，再按一次就是秒開；只要有寫入就全部清掉）─────────
 let READY = null;                                   // 登入完成才呼叫後台
-const READS = new Set(['getVideoCard', 'getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
+const READS = new Set(['getVideoCard', 'getHomeHints', 'getReview', 'listDm', 'getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
   'getMyMilestones', 'getMilestonesSharedWithMe', 'listShareablePeople', 'listGuide', 'getSharedWithMe', 'getNewcomers', 'discussionEntry',
   'listBoards', 'listBoardThreads', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
   'myQuestions', 'receivedQuestions', 'getQuestion', 'questionBadge', 'getStreak', 'listMembers', 'getClassList', 'listJoinRequests',
@@ -260,8 +267,8 @@ function home() {
 // ───────── 禪修生活 ─────────
 async function hub() {
   const adm = has('行政助理');
-  const r = await apiMulti([['discussionEntry'], ['questionBadge']].concat(adm ? [['pendingMakeups'], ['pendingJoins']] : []));
-  const entry = r[0] || false, badge = r[1] || 0, pend = adm ? (r[2] || 0) + (r[3] || 0) : 0;
+  const r = await apiMulti([['discussionEntry'], ['questionBadge'], ['getHomeHints']].concat(adm ? [['pendingMakeups'], ['pendingJoins']] : []));
+  const entry = r[0] || false, badge = r[1] || 0, hints = r[2] || {}, pend = adm ? (r[3] || 0) + (r[4] || 0) : 0;
   const big = (text, fn, dot) => h('button', { class: 'btn3d mid', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
   const tile = (text, fn, dot) => h('button', { class: 'tile', onclick: fn }, text, dot ? h('span', { class: 'dot' }) : null);
   const small = [tile('公告', () => go(announce)), tile('會館行事曆', () => go(calendar)), tile('我的紀錄', () => go(myrec))];
@@ -270,7 +277,10 @@ async function hub() {
     big('每日一禪定', () => go(chooseSit)),
     big('每週上課', () => go(classes)),
     big('禪修感受或提問', () => go(ask), badge > 0),
-    h('div', { class: 'row', style: 'margin-top:8px' }, small), chat, h('div', { id: 'vbox' })];
+    hints.question || hints.nudge ? h('button', { class: 'hint2', onclick: () => go(ask) }, hints.question ? ['🌿 本週一問：' + hints.question.text, hints.nudge ? h('div', { class: 'muted' }, '這週還沒留下感想，寫一句話也很好') : null] : '🌿 這週還沒留下感想，今天寫一句話吧') : null,
+    h('div', { class: 'row', style: 'margin-top:8px' }, small), chat,
+    h('button', { class: 'chatbar', onclick: () => go(dm, 'now') }, h('span', null, '🖼 活動宣傳單'), h('span', { class: 'chev' }, '›')),
+    h('div', { id: 'vbox' })];
   const mg = [];
   if (has('組長') || has('會館負責人') || has('行政助理')) mg.push(btn('收到的提問', () => go(received)));
   if (has('組長')) mg.push(btn('組長：我的師兄姐', () => go(careScreen, '組長')));
@@ -474,15 +484,16 @@ function sitting(min) {
 }
 function go2finished(min, ok, needBell) {
   stack.length = 1; stack.push(() => hub());
-  const ta = h('textarea', { placeholder: '寫下今天的感受（可以不寫）' });
+  const ta = h('textarea', { placeholder: '寫一句話就好，或點上面的短句' });
   const box = h('div', null);
   const sv = btn('儲存感受', async () => {
     if (!ta.value.trim()) return toast('還沒有寫內容');
-    try { await api('saveRecord', '感想', ta.value.trim()); } catch (e) { return; }
-    box.replaceChildren(h('div', { class: 'band done' }, '✓ 已儲存，謝謝您'));
+    const tx = ta.value.trim();
+    try { await api('saveRecord', '感想', tx); } catch (e) { return; }
+    box.replaceChildren(h('div', { class: 'band done' }, '✓ 已儲存，謝謝您'), btn('分享到討論區（可匿名）', () => go(shareFeel, tx), 'ghost'));
     toast('已儲存');
   });
-  box.append(ta, sv);
+  box.append(h('p', { class: 'sub' }, '要不要留下今天的一句話？'), phraseChips(ta), ta, sv);
   barMode = 'none';
   show(h('h1', null, ok ? '請下坐' : '沉澱自己'),
     h('p', { class: 'sub' }, ok ? '今天完整坐完了 ' + min + ' 分鐘，很好。' : '這次沒有計入連續天數，沒關係，隨時再來。'),
@@ -522,20 +533,23 @@ async function forest() {
 const Q_ROLES = ['組長', '行政助理', '會館負責人'];
 async function ask(note) {
   show(h('h1', null, '禪修感受或提問'), h('p', { class: 'sub' }, '讀取中…'));
-  const mine = await api('myQuestions').catch(() => []);
+  const [mine, hs] = await Promise.all([api('myQuestions').catch(() => []), api('getHomeHints').catch(() => ({}))]);
   const kind = h('select', null, h('option', { value: '提問' }, '提問'), h('option', { value: '感想' }, '禪修感受（只有自己看得到）'));
   const ta = h('textarea', { placeholder: '我想要問' });
   const tg = h('div', null, h('div', { class: 'muted' }, '要問誰？（可複選）'), checks(Q_ROLES, 'qt'));
-  kind.onchange = () => { tg.style.display = kind.value === '提問' ? 'block' : 'none'; ta.placeholder = kind.value === '提問' ? '我想要問' : '寫下今天的感受'; };
-  show(h('h1', null, '禪修感受或提問'), kind, ta, tg,
+  const chips = phraseChips(ta); chips.style.display = 'none';
+  const shareBox = h('div', null);
+  kind.onchange = () => { const f = kind.value === '感想'; tg.style.display = f ? 'none' : 'block'; chips.style.display = f ? 'flex' : 'none'; ta.placeholder = f ? '寫下今天的感受，點上面的短句也可以' : '我想要問'; };
+  if (note === '感想') { kind.value = '感想'; kind.onchange(); note = null; }
+  show(h('h1', null, '禪修感受或提問'), hs.question ? h('div', { class: 'card done' }, '🌿 本週一問：' + hs.question.text) : null, kind, chips, ta, tg,
     btn('送出', async () => {
       if (!ta.value.trim()) return toast('還沒有寫內容');
-      if (kind.value === '感想') { await api('saveRecord', '感想', ta.value.trim()); toast('已記下，謝謝'); ta.value = ''; return; }
+      if (kind.value === '感想') { const tx = ta.value.trim(); await api('saveRecord', '感想', tx); toast('已記下，謝謝'); ta.value = ''; shareBox.replaceChildren(h('div', { class: 'band done' }, '✓ 已儲存'), btn('分享到討論區（可匿名）', () => go(shareFeel, tx), 'ghost')); return; }
       const t = picked(tg, 'qt'); if (!t.length) return toast('請選要問誰');
       const r = await api('askQuestion', ta.value.trim(), t);
       toast('已送出'); ask('已送出給：' + r.sent.join('、') + (r.redirected ? '（您還沒有組長，已發給行政助理）' : ''));
     }),
-    note ? h('div', { class: 'card done' }, note) : null,
+    shareBox, note ? h('div', { class: 'card done' }, note) : null,
     h('h2', null, '我的提問'),
     mine.length ? mine.map(q => h('div', { class: 'card' }, h('div', { class: 'muted' }, q.date + '　問：' + q.to.join('、')),
       h('div', { style: 'white-space:pre-wrap' }, q.text),
@@ -563,15 +577,19 @@ async function received() {
 // ───────── 我的紀錄與接引 ─────────
 async function myrec() {
   show(backBtn(), h('h1', null, '我的紀錄'), h('p', { class: 'sub' }, '讀取中…'));
-  const [st, feels] = await Promise.all([api('getMyStats'), api('getMyFeels')]);
+  const [st, feels, rv] = await Promise.all([api('getMyStats'), api('getMyFeels'), api('getReview').catch(() => ({ items: [] }))]);
   const row = (a, b) => h('div', { class: 'stat' }, h('span', null, a), h('b', null, b));
+  const n = st.feelCount || 0, tree = n >= 15 ? '🌳🌸' : n >= 7 ? '🌳' : n >= 3 ? '🌿' : n >= 1 ? '🌱' : '';
+  const next = n >= 15 ? '' : n >= 7 ? 15 : n >= 3 ? 7 : n >= 1 ? 3 : 1;
   show(backBtn(), h('h1', null, '我的紀錄'),
     h('h2', null, '這一週'), h('div', { class: 'card' }, row('上課天數', st.weekClassDays), row('禪定天數', st.weekSitDays), row('禪定時間', st.weekSitMinutes + ' 分鐘')),
     h('h2', null, '累積'), h('div', { class: 'card' }, row('上課天數', st.totalClassDays), row('禪定天數', st.totalSitDays), row('禪定時間', st.totalSitMinutes + ' 分鐘')),
+    h('div', { class: 'card center' }, h('div', { class: 'forest' }, tree || '🌰'), h('div', null, '感受樹：已寫 ', h('b', null, n), ' 篇感想'), next ? h('div', { class: 'muted' }, '再寫 ' + (next - n) + ' 篇會長大') : h('div', { class: 'muted' }, '已經開花了')),
+    rv.items && rv.items.length ? [h('h2', null, rv.kind === 'month' ? '一個月前的您' : '以前的您'), rv.items.map(f => h('div', { class: 'card done' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text)))] : null,
     btn('值得紀念的一刻', () => go(milestones)),
     btn('我的接引', () => go(guide)),
-    h('h2', null, '我的感想'),
-    feels.length ? feels.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text))) : h('p', { class: 'muted' }, '還沒有紀錄'));
+    h('h2', null, '我的感想'), btn('寫今天的感想', () => go(ask, '感想'), 'small'),
+    feels.length ? feels.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text), btn('分享到討論區', () => go(shareFeel, f.text), 'small ghost'))) : h('p', { class: 'muted' }, '還沒有紀錄'));
 }
 
 async function milestones() {
@@ -702,7 +720,7 @@ async function markScreen(pref) {
 async function admin() {
   const [pend, joins] = await Promise.all([api('pendingMakeups').catch(() => 0), api('pendingJoins').catch(() => 0)]);
   show(h('h1', null, '行政助理'),
-    btn('發布公告', () => go(adminAnn)), btn('新增行事曆', () => go(adminCal)), btn('行事曆圖卡', () => go(adminCard)), btn('影片連結設定', () => go(adminVideo)),
+    btn('發布公告', () => go(adminAnn)), btn('新增行事曆', () => go(adminCal)), btn('行事曆圖卡', () => go(adminCard)), btn('影片連結設定', () => go(adminVideo)), btn('每週一問', () => go(adminQuestion)),
     badgeBtn('成員與分配組長', () => { MS = { q: '', f: '全部', p: 1, open: '' }; go(adminMembers); }, joins),
     badgeBtn('補課預約', () => go(adminMakeups), pend), btn('請假名單', () => go(adminLeaves)),
     btn('資料查看與匯出', () => go(dataHome), 'ghost'), btn('幫忙點名', () => go(markScreen, ''), 'ghost'), btn('看組長畫面', () => go(careScreen, '組長'), 'ghost'));
@@ -790,6 +808,114 @@ async function dataSheet(name) {
         h('tbody', null, d.rows.map(r => h('tr', null, r.map(v => h('td', null, v === '' || v == null ? '' : String(v))))))))
     : h('p', { class: 'sub' }, '目前沒有資料');
   show(h('h1', null, name), h('p', { class: 'sub' }, note), tbl);
+}
+
+
+// ───────── 感想：短句、分享到討論區 ─────────
+const PHRASES = ['心很安靜', '雜念很多', '身體放鬆了', '有點昏沉', '很平靜', '腿有點麻', '感恩'];
+function phraseChips(ta) {
+  return h('div', { class: 'phr' }, PHRASES.map(x => h('button', { class: 'fchip', onclick: () => { ta.value = ta.value.trim() ? ta.value.replace(/[，。\s]*$/, '') + '，' + x : x; } }, x)));
+}
+// 匿名選項：看板允許匿名時才出現；lock＝這一篇已經用過的暱稱（不能換）
+function anonBox(allowed, lastNick, lock) {
+  if (!allowed) return { node: null, get: () => ({ anon: false, nick: '' }) };
+  const cb = h('input', { type: 'checkbox' });
+  const nick = h('input', { type: 'text', placeholder: '想用的暱稱（10 字以內）', maxlength: '10', value: lock || lastNick || '', style: 'display:none' });
+  if (lock) nick.readOnly = true;
+  cb.onchange = () => { nick.style.display = cb.checked ? 'block' : 'none'; };
+  const node = h('div', null, h('label', { class: 'chk' }, cb, '匿名（用暱稱，不顯示姓名）'), nick,
+    h('div', { class: 'muted', style: 'display:none' }, ''));
+  return { node, get: () => ({ anon: cb.checked, nick: nick.value.trim() }) };
+}
+async function shareFeel(text) {
+  show(backBtn(), h('h1', null, '分享到討論區'), h('p', { class: 'sub' }, '讀取中…'));
+  const d = await api('listBoards');
+  const bs = d.boards.filter(b => b.id !== 'legacy');
+  if (!bs.length) return show(backBtn(), h('h1', null, '分享到討論區'), h('p', { class: 'sub' }, '目前沒有可以發文的看板'));
+  const sel = h('select', null, bs.map(b => h('option', { value: b.id }, b.name + (b.anon ? '（可匿名）' : ''))));
+  const title = h('input', { type: 'text', placeholder: '主題', maxlength: '60', value: '禪修心得分享' });
+  const tx = h('textarea', { rows: '6' }); tx.value = text;
+  const holder = h('div', null);
+  let ab = { node: null, get: () => ({ anon: false, nick: '' }) };
+  const setBoard = async () => {
+    const b = bs.find(x => x.id === sel.value);
+    let ln = ''; if (b.anon) { try { ln = (await api('listBoardThreads', b.id, '', 1)).board.lastNick; } catch (e) {} }
+    ab = anonBox(b.anon, ln, ''); holder.replaceChildren(...(ab.node ? [ab.node] : []));
+  };
+  sel.onchange = setBoard; setBoard();
+  show(backBtn(), h('h1', null, '分享到討論區'), h('p', { class: 'sub' }, '分享出去，大家就看得到。可以先修改內容。'),
+    h('div', { class: 'muted' }, '要分享到哪個看板'), sel, title, tx, holder,
+    btn('分享', async () => {
+      if (!title.value.trim() || !tx.value.trim()) return toast('請填寫主題和內容');
+      const a = ab.get(); await api('createThread', sel.value, title.value, tx.value, a.anon, a.nick);
+      toast('已分享'); back();
+    }));
+}
+
+// ───────── 活動宣傳單（DM）─────────
+const DM_TABS = [['now', '本月'], ['future', '未來'], ['past', '過去']];
+async function dm(tab, page) {
+  tab = tab || 'now'; page = page || 1;
+  const chips = h('div', { class: 'phr' }, DM_TABS.map(([k, n]) => h('button', { class: 'fchip' + (k === tab ? ' on' : ''), style: k === tab ? 'background:var(--main);color:#fff' : '', onclick: () => dm(k, 1) }, n)));
+  show(backBtn(), h('h1', null, '活動宣傳單'), chips, h('p', { class: 'sub' }, '讀取中…'));
+  const d = await api('listDm', tab, page);
+  const adm = ME && ME.roles && ME.roles.includes('行政助理');
+  show(backBtn(), h('h1', null, '活動宣傳單'), chips,
+    adm ? btn('＋ 新增宣傳單', () => go(adminDm), 'small') : null,
+    d.items.length ? h('div', { class: 'dmgrid' }, d.items.map(x => h('button', { class: 'dmitem', onclick: () => go(dmView, x.id) },
+      h('img', { src: x.thumb || 'video_fallback.jpg', alt: '' }), h('b', null, x.title), h('span', null, fmtMD(x.date) + (x.count > 1 ? '　共 ' + x.count + ' 張' : '')))))
+      : h('p', { class: 'sub' }, tab === 'now' ? '這個月還沒有活動宣傳單' : tab === 'future' ? '還沒有未來的活動' : '沒有過去的活動'),
+    d.pages > 1 ? h('div', { class: 'row' },
+      d.page > 1 ? btn('上一頁', () => dm(tab, d.page - 1), 'small ghost') : null,
+      h('span', { class: 'sub', style: 'align-self:center;margin:0 8px' }, '第 ' + d.page + ' / ' + d.pages + ' 頁'),
+      d.page < d.pages ? btn('下一頁', () => dm(tab, d.page + 1), 'small ghost') : null) : null);
+}
+async function dmView(id) {
+  show(backBtn(), h('h1', null, '讀取中…'));
+  const d = await api('getDm', id);
+  const adm = ME && ME.roles && ME.roles.includes('行政助理');
+  let ask = false;
+  const del = h('button', { class: 'btn warn small', onclick: () => {
+    if (!ask) { ask = true; del.textContent = '確定刪除這個活動？再按一次'; return; }
+    return api('deleteDm', id).then(() => { toast('已刪除'); back(); });
+  } }, '刪除這個活動');
+  show(backBtn(), h('h1', null, d.title), h('p', { class: 'sub' }, fmtMD(d.date)),
+    d.images.map(src => h('img', { src, class: 'cardimg', style: 'margin-top:8px', onclick: () => zoomImg(src) })),
+    h('p', { class: 'muted center' }, '點圖片可以放大'), adm ? del : null);
+}
+function adminDm() {
+  const t = h('input', { type: 'text', placeholder: '活動名稱（40 字以內）', maxlength: '40' });
+  const dt = h('input', { type: 'date' });
+  const imgs = [null, null]; let thumb = '';
+  const pick = n => {
+    const f = h('input', { type: 'file', accept: 'image/*' });
+    const pv = h('img', { class: 'cardimg', style: 'display:none;margin-top:6px' });
+    f.onchange = async () => {
+      if (!f.files[0]) { imgs[n] = null; pv.style.display = 'none'; return; }
+      try {
+        imgs[n] = await resizeToJpeg(f.files[0], 1000, 450000); pv.src = imgs[n]; pv.style.display = 'block';
+        if (n === 0) thumb = await resizeToJpeg(f.files[0], 240, 30000);
+      } catch (e) { imgs[n] = null; toast(e.message); }
+    };
+    return [f, pv];
+  };
+  show(backBtn(), h('h1', null, '新增宣傳單'), t, h('div', { class: 'muted' }, '活動日期（用來分成本月、未來、過去）'), dt,
+    h('div', { class: 'muted' }, '第一張圖（正面）'), pick(0), h('div', { class: 'muted' }, '第二張圖（背面，可以不放）'), pick(1),
+    btn('新增', async () => {
+      if (!t.value.trim() || !dt.value) return toast('請填活動名稱與日期');
+      if (!imgs[0] && !imgs[1]) return toast('請選擇圖片');
+      await api('addDm', t.value.trim(), dt.value, imgs.filter(Boolean), thumb);
+      toast('已新增'); back();
+    }));
+}
+function adminQuestion() {
+  show(backBtn(), h('h1', null, '每週一問'), h('p', { class: 'sub' }, '讀取中…'));
+  api('getHomeHints').then(hs => {
+    const q = h('textarea', { placeholder: '例如：這週打坐最大的發現是什麼？', rows: '3', maxlength: '100' });
+    q.value = hs.question ? hs.question.text : '';
+    show(backBtn(), h('h1', null, '每週一問'), h('p', { class: 'sub' }, '會顯示在大家的首頁和「禪修感受或提問」頁。兩週後自動不再顯示；留空儲存就是收起來。'), q,
+      btn('儲存', async () => { await api('setWeeklyQuestion', q.value.trim()); toast('已儲存'); adminQuestion(); }));
+  });
 }
 function adminAnn() {
   const t = h('input', { type: 'text', placeholder: '標題' });
@@ -1010,44 +1136,55 @@ async function board(id, q, page) {
   const sb = h('input', { type: 'text', placeholder: '搜尋主題標題', value: q || '' });
   sb.onkeydown = e => { if (e.key === 'Enter') board(id, sb.value.trim(), 1); };
   const rows = d.items.map(t => h('div', { class: 'card trow', onclick: () => go(thread, t.id) },
-    h('div', null, t.pinned ? h('span', { class: 'pin' }, '📌 ') : null, t.unread ? h('span', { class: 'newtag' }, '新　') : null, h('b', null, t.title)),
+    h('div', null, t.hidden ? h('span', { class: 'tag' }, '已隱去 ') : null, t.pinned ? h('span', { class: 'pin' }, '📌 ') : null, t.unread ? h('span', { class: 'newtag' }, '新　') : null, h('b', null, t.title)),
     h('div', { class: 'muted' }, t.by + '　' + fmtMD(t.date) + '　回覆 ' + t.replies + '　最後：' + t.lastBy + ' ' + fmtMD(t.lastDate))));
   const pager = d.pages > 1 ? h('div', { class: 'row' },
     d.page > 1 ? btn('上一頁', () => board(id, d.q, d.page - 1), 'small ghost') : null,
     h('span', { class: 'sub', style: 'align-self:center;margin:0 8px' }, '第 ' + d.page + ' / ' + d.pages + ' 頁'),
     d.page < d.pages ? btn('下一頁', () => board(id, d.q, d.page + 1), 'small ghost') : null) : null;
   show(h('h1', null, d.board.name), d.board.desc ? h('p', { class: 'sub' }, d.board.desc) : null,
-    d.board.canPost ? btn('發表新主題', () => go(newThread, id)) : null,
+    d.board.canPost ? btn('發表新主題', () => go(newThread, id, d.board)) : null,
     h('div', { class: 'row' }, sb, btn('搜尋', () => board(id, sb.value.trim(), 1), 'small')),
     d.q ? h('p', { class: 'sub' }, '搜尋「' + d.q + '」：' + d.total + ' 個主題') : null,
     rows.length ? rows : h('p', { class: 'sub' }, d.q ? '找不到符合的主題' : '還沒有主題，來發表第一篇吧'), pager);
 }
-function newThread(boardId) {
+function newThread(boardId, bd) {
   const t = h('input', { type: 'text', placeholder: '主題（60 字以內）', maxlength: '60' });
   const tx = h('textarea', { placeholder: '想說的話', rows: '7' });
-  show(h('h1', null, '發表新主題'), t, tx,
-    btn('發表', async () => { if (!t.value.trim() || !tx.value.trim()) return toast('請填寫主題和內容'); await api('createThread', boardId, t.value, tx.value); toast('已發表'); back(); }));
+  const ab = anonBox(bd && bd.anon, bd && bd.lastNick, '');
+  show(h('h1', null, '發表新主題'), t, tx, ab.node,
+    btn('發表', async () => { if (!t.value.trim() || !tx.value.trim()) return toast('請填寫主題和內容'); const a = ab.get(); if (a.anon && !a.nick) return toast('請輸入暱稱'); await api('createThread', boardId, t.value, tx.value, a.anon, a.nick); toast('已發表'); back(); }));
 }
 async function thread(id, toEnd) {
   show(h('h1', null, '讀取中…'));
   const t = await api('getThread', id);
   const ta = h('textarea', { placeholder: '回覆', rows: '4' });
-  let ask = false;
-  const del = h('button', { class: 'btn warn small', onclick: () => {
-    if (!ask) { ask = true; del.textContent = '確定刪除？連回覆一起刪掉，無法復原。再按一次'; return; }
-    return api('deleteThread', id).then(() => { toast('已刪除主題'); back(); });
-  } }, '刪除這個主題');
+  const ab = anonBox(t.anon, t.lastNick, t.myNick);
+  const twoStep = (label, sure, fn) => { let ask = false; const b = h('button', { class: 'btn warn small', onclick: () => {
+    if (!ask) { ask = true; b.textContent = sure; return; }
+    return fn();
+  } }, label); return b; };
+  const del = twoStep('刪除這個主題', '確定刪除？連回覆一起刪掉，無法復原。再按一次', () => api('deleteThread', id).then(() => { toast('已刪除主題'); back(); }));
+  const postNode = p => h('div', { class: 'card post' + (p.mine ? ' mine' : '') + (p.hidden ? ' hid' : '') },
+    h('div', { class: 'muted' }, p.floor + ' 樓　' + p.who + (p.anon ? '（匿名）' : '') + '　' + p.date + (p.hidden ? '　【已隱去】' : '')),
+    p.real ? h('div', { class: 'muted', style: 'color:var(--warn)' }, '本名：' + p.real + '（只有管理者看得到）') : null,
+    h('div', { style: 'white-space:pre-wrap' }, p.text),
+    t.canPin ? h('div', { class: 'row' },
+      btn(p.hidden ? '恢復顯示' : '隱去', async () => { await api('hidePost', p.pid, !p.hidden); toast(p.hidden ? '已恢復顯示' : '已隱去'); thread(id); }, 'small ghost'),
+      p.floor > 1 ? twoStep('刪除', '確定？再按一次（之後的樓層會重新編號）', () => api('deletePost', p.pid).then(() => { toast('已刪除'); thread(id); })) : null) : null);
   show(h('div', { class: 'muted', style: 'text-align:center' }, t.boardName), h('h1', null, t.title), t.pinned ? h('p', { class: 'sub' }, '📌 置頂') : null,
-    t.posts.map(p => h('div', { class: 'card post' + (p.mine ? ' mine' : '') }, h('div', { class: 'muted' }, p.floor + ' 樓　' + p.who + '　' + p.date), h('div', { style: 'white-space:pre-wrap' }, p.text))),
-    ta, btn('送出回覆', async () => { if (!ta.value.trim()) return toast('請輸入回覆'); await api('replyThread', id, ta.value.trim()); toast('已送出回覆'); thread(id, true); }),
-    t.canPin ? [btn(t.pinned ? '取消置頂' : '置頂這個主題', async () => { await api('pinThread', id, !t.pinned); toast(t.pinned ? '已取消置頂' : '已置頂'); thread(id); }, 'ghost small'), del] : null);
+    t.hidden ? h('p', { class: 'sub' }, t.canPin ? '【這個主題已被隱去，只有管理者看得到內容】' : '這個主題已被管理員隱去') : null,
+    t.posts.map(postNode),
+    t.canReply ? [ta, ab.node, btn('送出回覆', async () => { if (!ta.value.trim()) return toast('請輸入回覆'); const a = ab.get(); if (a.anon && !a.nick) return toast('請輸入暱稱'); await api('replyThread', id, ta.value.trim(), a.anon, a.nick); toast('已送出回覆'); thread(id, true); })] : null,
+    t.canPin ? [btn(t.pinned ? '取消置頂' : '置頂這個主題', async () => { await api('pinThread', id, !t.pinned); toast(t.pinned ? '已取消置頂' : '已置頂'); thread(id); }, 'ghost small'),
+      btn(t.hidden ? '恢復顯示這個主題' : '隱去這個主題', async () => { await api('hideThread', id, !t.hidden); toast(t.hidden ? '已恢復顯示' : '已隱去'); thread(id); }, 'ghost small'), del] : null);
   if (toEnd) window.scrollTo(0, document.body.scrollHeight);
 }
 async function boardAdmin() {
   const d = await api('listBoards');
   show(h('h1', null, '管理看板'), h('p', { class: 'sub' }, '可以新增、改名、改哪些身分能進'),
     btn('新增看板', () => go(boardEdit, null)),
-    d.boards.filter(b => b.id !== 'legacy').map(b => h('div', { class: 'card' }, h('b', null, b.name), b.desc ? h('div', null, b.desc) : h('div', { class: 'muted' }, '（沒有說明）'), h('div', { class: 'muted' }, '可進：' + b.roles.join('、') + '　' + b.count + ' 個主題'),
+    d.boards.filter(b => b.id !== 'legacy').map(b => h('div', { class: 'card' }, h('b', null, b.name), b.desc ? h('div', null, b.desc) : h('div', { class: 'muted' }, '（沒有說明）'), h('div', { class: 'muted' }, '可進：' + b.roles.join('、') + '　' + b.count + ' 個主題' + (b.anon ? '　可匿名' : '')),
       btn('修改', () => go(boardEdit, b), 'small ghost'))));
 }
 function boardEdit(b) {
@@ -1055,13 +1192,15 @@ function boardEdit(b) {
   const ds = h('input', { type: 'text', placeholder: '簡短說明（可以不寫）', maxlength: '60', value: b ? b.desc : '' });
   const rb = h('div', null, checks(['師兄姐', '組長', '義工', '會館負責人', '行政助理'], 'br'));
   rb.querySelectorAll('input').forEach(i => { i.checked = b ? b.roles.includes(i.value) : false; });
+  const an = h('input', { type: 'checkbox' }); an.checked = !!(b && b.anon);
   let ask = false;
   const del = h('button', { class: 'btn warn small', onclick: () => {
     if (!ask) { ask = true; del.textContent = '確定刪除這個看板？再按一次'; return; }
     return api('deleteBoard', b.id).then(() => { toast('已刪除看板'); back(); });
   } }, '刪除看板');
   show(h('h1', null, b ? '修改看板' : '新增看板'), h('div', { class: 'muted' }, '看板名稱'), nm, h('div', { class: 'muted' }, '看板說明（會顯示在看板名稱下面，可以隨時修改，也可以清空）'), ds, h('div', { class: 'muted' }, '哪些身分可以進這個看板（可以看、也可以發文回覆）'), rb,
-    btn('儲存', async () => { await api('saveBoard', b ? b.id : '', nm.value, ds.value, picked(rb, 'br')); toast('已儲存'); back(); }),
+    h('label', { class: 'chk' }, an, '允許匿名發言（發言者可以用暱稱，管理者看得到本名）'),
+    btn('儲存', async () => { await api('saveBoard', b ? b.id : '', nm.value, ds.value, picked(rb, 'br'), an.checked); toast('已儲存'); back(); }),
     b ? [del, h('p', { class: 'sub' }, '看板裡還有主題時不能刪除，要先到看板裡刪掉主題。')] : null);
 }
 
