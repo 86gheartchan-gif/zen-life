@@ -38,10 +38,6 @@ button{font:inherit;cursor:pointer}
 .vthumb img{width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
 .vthumb .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);color:#fff;border-radius:999px;padding:8px 20px;font-size:20px;white-space:nowrap}
 .phr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.dmgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-.dmitem{padding:6px;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;display:block}
-.dmitem img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block;background:#eee}
-.dmitem b{display:block;font-size:16px;margin-top:4px}.dmitem span{font-size:14px;color:var(--sub)}
 .hint2{width:100%;margin:8px 0 0;padding:10px 14px;font-size:17px;text-align:left;border:1px dashed var(--main);border-radius:12px;background:#f1f6f1;color:var(--ink)}
 .hid{opacity:.6;border-style:dashed}
 .hubhead{position:relative}
@@ -153,7 +149,7 @@ async function lineLogin() {
 function relogin() { try { liff.logout(); } catch (e) {} liff.login({ redirectUri: location.href }); return new Promise(() => {}); }
 // ───────── 呼叫後台（讀取類的結果先記在手機上 45 秒，再按一次就是秒開；只要有寫入就全部清掉）─────────
 let READY = null;                                   // 登入完成才呼叫後台
-const READS = new Set(['getVideoCard', 'getHomeHints', 'getReview', 'listDm', 'getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
+const READS = new Set(['getVideoCard', 'getHomeHints', 'getReview', 'getAnnouncements', 'getCalendar', 'getCalendarCard', 'myLeaves', 'listLeaves', 'listQuestions', 'getMyStats', 'getMyFeels',
   'getMyMilestones', 'getMilestonesSharedWithMe', 'listShareablePeople', 'listGuide', 'getSharedWithMe', 'getNewcomers', 'discussionEntry',
   'listBoards', 'listBoardThreads', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
   'myQuestions', 'receivedQuestions', 'getQuestion', 'questionBadge', 'getStreak', 'listMembers', 'getClassList', 'listJoinRequests',
@@ -279,7 +275,6 @@ async function hub() {
     big('禪修感受或提問', () => go(ask), badge > 0),
     hints.question || hints.nudge ? h('button', { class: 'hint2', onclick: () => go(ask) }, hints.question ? ['🌿 本週一問：' + hints.question.text, hints.nudge ? h('div', { class: 'muted' }, '這週還沒留下感想，寫一句話也很好') : null] : '🌿 這週還沒留下感想，今天寫一句話吧') : null,
     h('div', { class: 'row', style: 'margin-top:8px' }, small), chat,
-    h('button', { class: 'chatbar', onclick: () => go(dm, 'now') }, h('span', null, '🖼 活動宣傳單'), h('span', { class: 'chev' }, '›')),
     h('div', { id: 'vbox' })];
   const mg = [];
   if (has('組長') || has('會館負責人') || has('行政助理')) mg.push(btn('收到的提問', () => go(received)));
@@ -852,62 +847,6 @@ async function shareFeel(text) {
     }));
 }
 
-// ───────── 活動宣傳單（DM）─────────
-const DM_TABS = [['now', '本月'], ['future', '未來'], ['past', '過去']];
-async function dm(tab, page) {
-  tab = tab || 'now'; page = page || 1;
-  const chips = h('div', { class: 'phr' }, DM_TABS.map(([k, n]) => h('button', { class: 'fchip' + (k === tab ? ' on' : ''), style: k === tab ? 'background:var(--main);color:#fff' : '', onclick: () => dm(k, 1) }, n)));
-  show(backBtn(), h('h1', null, '活動宣傳單'), chips, h('p', { class: 'sub' }, '讀取中…'));
-  const d = await api('listDm', tab, page);
-  const adm = ME && ME.roles && ME.roles.includes('行政助理');
-  show(backBtn(), h('h1', null, '活動宣傳單'), chips,
-    adm ? btn('＋ 新增宣傳單', () => go(adminDm), 'small') : null,
-    d.items.length ? h('div', { class: 'dmgrid' }, d.items.map(x => h('button', { class: 'dmitem', onclick: () => go(dmView, x.id) },
-      h('img', { src: x.thumb || 'video_fallback.jpg', alt: '' }), h('b', null, x.title), h('span', null, fmtMD(x.date) + (x.count > 1 ? '　共 ' + x.count + ' 張' : '')))))
-      : h('p', { class: 'sub' }, tab === 'now' ? '這個月還沒有活動宣傳單' : tab === 'future' ? '還沒有未來的活動' : '沒有過去的活動'),
-    d.pages > 1 ? h('div', { class: 'row' },
-      d.page > 1 ? btn('上一頁', () => dm(tab, d.page - 1), 'small ghost') : null,
-      h('span', { class: 'sub', style: 'align-self:center;margin:0 8px' }, '第 ' + d.page + ' / ' + d.pages + ' 頁'),
-      d.page < d.pages ? btn('下一頁', () => dm(tab, d.page + 1), 'small ghost') : null) : null);
-}
-async function dmView(id) {
-  show(backBtn(), h('h1', null, '讀取中…'));
-  const d = await api('getDm', id);
-  const adm = ME && ME.roles && ME.roles.includes('行政助理');
-  let ask = false;
-  const del = h('button', { class: 'btn warn small', onclick: () => {
-    if (!ask) { ask = true; del.textContent = '確定刪除這個活動？再按一次'; return; }
-    return api('deleteDm', id).then(() => { toast('已刪除'); back(); });
-  } }, '刪除這個活動');
-  show(backBtn(), h('h1', null, d.title), h('p', { class: 'sub' }, fmtMD(d.date)),
-    d.images.map(src => h('img', { src, class: 'cardimg', style: 'margin-top:8px', onclick: () => zoomImg(src) })),
-    h('p', { class: 'muted center' }, '點圖片可以放大'), adm ? del : null);
-}
-function adminDm() {
-  const t = h('input', { type: 'text', placeholder: '活動名稱（40 字以內）', maxlength: '40' });
-  const dt = h('input', { type: 'date' });
-  const imgs = [null, null]; let thumb = '';
-  const pick = n => {
-    const f = h('input', { type: 'file', accept: 'image/*' });
-    const pv = h('img', { class: 'cardimg', style: 'display:none;margin-top:6px' });
-    f.onchange = async () => {
-      if (!f.files[0]) { imgs[n] = null; pv.style.display = 'none'; return; }
-      try {
-        imgs[n] = await resizeToJpeg(f.files[0], 1000, 450000); pv.src = imgs[n]; pv.style.display = 'block';
-        if (n === 0) thumb = await resizeToJpeg(f.files[0], 240, 30000);
-      } catch (e) { imgs[n] = null; toast(e.message); }
-    };
-    return [f, pv];
-  };
-  show(backBtn(), h('h1', null, '新增宣傳單'), t, h('div', { class: 'muted' }, '活動日期（用來分成本月、未來、過去）'), dt,
-    h('div', { class: 'muted' }, '第一張圖（正面）'), pick(0), h('div', { class: 'muted' }, '第二張圖（背面，可以不放）'), pick(1),
-    btn('新增', async () => {
-      if (!t.value.trim() || !dt.value) return toast('請填活動名稱與日期');
-      if (!imgs[0] && !imgs[1]) return toast('請選擇圖片');
-      await api('addDm', t.value.trim(), dt.value, imgs.filter(Boolean), thumb);
-      toast('已新增'); back();
-    }));
-}
 function adminQuestion() {
   show(backBtn(), h('h1', null, '每週一問'), h('p', { class: 'sub' }, '讀取中…'));
   api('getHomeHints').then(hs => {
