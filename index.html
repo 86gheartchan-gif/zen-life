@@ -159,9 +159,21 @@ label.chk input{width:22px;height:22px;vertical-align:middle;margin-right:8px}
 .mbar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:17px}.mbar .ml{width:46px}.mbar .mb{flex:1;height:14px;border-radius:999px;background:#e8e0cf;overflow:hidden}.mbar .mb i{display:block;height:100%;background:var(--main)}.mbar .mv{width:52px;text-align:right;color:var(--sub)}
 .done2{background:#f6f1e0}
 .vowdone{padding:26px 16px}.quote{font-size:26px;font-weight:700;line-height:1.6;margin:16px 0;color:var(--main2)}
-.cardface{border-radius:20px;padding:34px 22px;text-align:center;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.1)}
-.cardface .cm{font-size:40px}.cardface .ct{font-size:28px;font-weight:700;line-height:1.6;margin:12px 0;white-space:pre-wrap}.cardface .cf{font-size:18px;opacity:.8}
-.cardface.sm{padding:18px 14px}.cardface.sm .ct{font-size:21px}.cardface.sm .cm{font-size:28px}
+/* 明信片 */
+.pcard{position:relative;display:grid;grid-template-columns:1fr 132px;background:#fbf6e8;border:1px solid #d8cdb0;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);margin:12px 0;min-height:210px;color:#4a3d2a;overflow:hidden}
+.pcard .pl{padding:16px 12px 14px 16px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.pcard .pt{font-size:20px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.pcard .pi{width:100%;max-height:150px;object-fit:cover;border-radius:4px;border:1px solid #d8cdb0}
+.pcard .pr{border-left:1px solid #cdbf9c;margin:12px 0;padding:84px 10px 0 10px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:12px}
+.pcard .pa{font-size:14px;line-height:1.5;border-bottom:1px solid #b9aa86;padding-bottom:2px;word-break:break-all}
+.pcard .pa small{display:block;font-size:11px;opacity:.7}
+.pcard .stamp{position:absolute;top:0;right:8px;width:54px;height:64px;background:#fff;padding:4px;box-shadow:0 0 0 1px #cfc3a2;border-radius:2px;outline:2px dashed #fbf6e8;outline-offset:-2px}
+.pcard .stamp i{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-style:normal;font-size:30px;border-radius:1px}
+.pcard .pm{position:absolute;top:4px;right:38px;width:78px;height:78px;border:2px solid rgba(150,60,50,.6);border-radius:50%;color:rgba(150,60,50,.75);transform:rotate(-14deg);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;line-height:1.3;text-align:center;pointer-events:none}
+.pcard .pm b{font-size:11px}
+.pcard.sm{min-height:170px}.pcard.sm .pt{font-size:17px}
+.stampgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 10px}
+.stampgrid button{aspect-ratio:5/6;background:#fff;border:2px solid var(--line);border-radius:4px;padding:3px}.stampgrid button i{display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-style:normal;font-size:24px}.stampgrid button.on{border-color:var(--main2);box-shadow:0 0 0 2px var(--main2)}
 .swatch{width:54px;height:54px;border-radius:14px;border:3px solid transparent;font-size:24px}.swatch.on{border-color:var(--main2)}
 .cardrow{display:block;width:100%;text-align:left;color:var(--ink);position:relative}
 .cald.cls{box-shadow:inset 0 -5px 0 #5b8fc7}
@@ -1091,11 +1103,19 @@ function vowDone(text, quote) {
 }
 
 // ───────── 鼓勵卡片（組長發給組員）─────────
-const CARD_STYLES = [{ bg: '#f4e9cf', fg: '#5b4630', mark: '🪷' }, { bg: '#dcebdc', fg: '#2f5140', mark: '🌿' }, { bg: '#f6dcd0', fg: '#7a3f2c', mark: '🌸' },
-  { bg: '#dbe7f3', fg: '#2c4a6b', mark: '☁️' }, { bg: '#ece0f2', fg: '#503a66', mark: '✨' }, { bg: '#fbf3c8', fg: '#6b5a1b', mark: '☀️' }];
-function cardFace(style, text, from, small) {
-  const s = CARD_STYLES[style] || CARD_STYLES[0];
-  return h('div', { class: 'cardface' + (small ? ' sm' : ''), style: 'background:' + s.bg + ';color:' + s.fg }, h('div', { class: 'cm' }, s.mark), h('div', { class: 'ct' }, text || '　'), from ? h('div', { class: 'cf' }, '— ' + from) : null);
+const STAMPS = [{ m: '🪷', bg: '#f9dcea' }, { m: '🌳', bg: '#d8ecd2' }, { m: '☀️', bg: '#fdeeb5' }, { m: '🌙', bg: '#dfe3f6' }, { m: '⛰️', bg: '#dbe9ee' }, { m: '🍵', bg: '#e4efd2' },
+  { m: '🔔', bg: '#f4e3bf' }, { m: '🌸', bg: '#fbe0e0' }, { m: '🐱', bg: '#fbe6d2' }, { m: '🐶', bg: '#efe3d3' }, { m: '❤️', bg: '#fbd9d9' }, { m: '📿', bg: '#e8dcf2' }];
+// 明信片：o = { style, text, image, from, to（收件人姓名，不含師兄姐）, date, small }
+function postcard(o) {
+  const s = STAMPS[o.style] || STAMPS[0];
+  const d = String(o.date || todayStr()).replace(/-/g, '.');
+  const left = h('div', { class: 'pl' }, o.image ? h('img', { class: 'pi', src: o.image, onclick: () => zoomImg(o.image) }) : null, h('div', { class: 'pt' }, o.text || '　'));
+  const right = h('div', { class: 'pr' },
+    h('div', { class: 'stamp' }, h('i', { style: 'background:' + s.bg }, s.m)),
+    h('div', { class: 'pm' }, h('span', null, '南勢角禪宗'), h('span', null, '印心會館'), h('b', null, d)),
+    h('div', { class: 'pa' }, h('small', null, '收件人'), (o.to || '○○') + '師兄姐'),
+    o.from ? h('div', { class: 'pa' }, h('small', null, '寄件人'), o.from) : null);
+  return h('div', { class: 'pcard' + (o.small ? ' sm' : '') }, left, right);
 }
 async function cardsInbox() {
   show(...LOADING('收到的卡片'));
@@ -1109,7 +1129,7 @@ async function cardView(id) {
   show(...LOADING('卡片'));
   const c = await api('getCard', id);
   const ta = h('textarea', { placeholder: '想回幾句話（可以不寫）', maxlength: '100', style: 'min-height:80px' }); ta.value = c.reply || '';
-  const face = c.kind === 'image' ? [h('img', { src: c.image, class: 'cardimg', onclick: () => zoomImg(c.image) }), c.text ? h('p', { class: 'center', style: 'font-size:22px' }, c.text) : null, h('p', { class: 'muted center' }, '— ' + c.from)] : cardFace(c.style, c.text, c.from);
+  const face = postcard({ style: c.style, text: c.text, image: c.kind === 'image' ? c.image : '', from: c.from, to: ME.name, date: c.date });
   show(backBtn(), h('h1', null, '收到的卡片'), face,
     btn(c.thanked ? '🙏 已經感恩了' : '🙏 感恩', async () => { await api('respondCard', id, true, ta.value.trim()); toast('已感恩，謝謝'); cardView(id); }),
     h('div', { class: 'muted' }, '也可以回幾句話（只有發卡片的人看得到）'), ta,
@@ -1129,7 +1149,7 @@ async function sentCardView(id) {
   show(...LOADING('卡片'));
   const c = await api('sentCardDetail', id);
   show(backBtn(), h('h1', null, '卡片回應'),
-    c.kind === 'image' ? [h('img', { src: c.image, class: 'cardimg', onclick: () => zoomImg(c.image) }), c.text ? h('p', { class: 'center' }, c.text) : null] : cardFace(c.style, c.text, ''),
+    postcard({ style: c.style, text: c.text, image: c.kind === 'image' ? c.image : '', from: ME.name, to: c.toLabel, date: c.date }),
     h('p', { class: 'muted center' }, c.date + '　已有 ' + c.seen + ' 位看過'),
     h('h2', null, '回應'), c.responses.length ? c.responses.map(r => h('div', { class: 'card' }, h('b', null, r.name), r.thanks ? h('span', { class: 'tag' }, '🙏 感恩') : null, r.text ? h('div', { style: 'white-space:pre-wrap;margin-top:4px' }, r.text) : null, r.date ? h('div', { class: 'muted' }, r.date) : null))
       : h('p', { class: 'muted' }, '還沒有回應'),
@@ -1142,20 +1162,24 @@ async function cardCompose() {
   let mode = 'preset', style = 0, img = '';
   const chosen = new Map();                       // email -> 姓名
   const ta = h('textarea', { placeholder: '想說的話（50 字以內）', maxlength: '50', style: 'min-height:80px' });
-  const prev = h('div'), swatches = h('div', { class: 'phr' }), area = h('div'), modes = h('div', { class: 'row' });
-  const f = h('input', { type: 'file', accept: 'image/*' }), pv = h('img', { class: 'cardimg', style: 'display:none' });
-  f.onchange = async () => { if (!f.files[0]) return; try { img = await resizeToJpeg(f.files[0], 900, 500000); pv.src = img; pv.style.display = 'block'; } catch (e) { toast(e.message); } };
+  const prev = h('div'), swatches = h('div', { class: 'stampgrid' }), area = h('div'), modes = h('div', { class: 'row' });
+  const f = h('input', { type: 'file', accept: 'image/*' });
+  f.onchange = async () => { if (!f.files[0]) return; try { img = await resizeToJpeg(f.files[0], 900, 500000); drawPrev(); } catch (e) { toast(e.message); } };
   const draw = () => {
-    modes.replaceChildren(...[['preset', '用系統卡片'], ['image', '上傳圖片']].map(([k, n]) => h('button', { class: 'btn small' + (k === mode ? '' : ' ghost'), onclick: () => { mode = k; draw(); } }, n)));
-    swatches.replaceChildren(...CARD_STYLES.map((s, i) => h('button', { class: 'swatch' + (i === style ? ' on' : ''), style: 'background:' + s.bg, onclick: () => { style = i; draw(); } }, s.mark)));
-    prev.replaceChildren(mode === 'preset' ? cardFace(style, ta.value, '', true) : '');
-    area.replaceChildren(...(mode === 'preset' ? [h('div', { class: 'muted' }, '選一個樣式'), swatches, prev, ta] : [h('div', { class: 'muted' }, '選一張圖片'), f, pv, h('div', { class: 'muted' }, '圖片上想加一句話也可以（可以不寫）'), ta]));
+    modes.replaceChildren(...[['preset', '寫一句話'], ['image', '上傳圖片']].map(([k, n]) => h('button', { class: 'btn small' + (k === mode ? '' : ' ghost'), onclick: () => { mode = k; draw(); } }, n)));
+    swatches.replaceChildren(...STAMPS.map((s, i) => h('button', { class: i === style ? 'on' : '', onclick: () => { style = i; draw(); } }, h('i', { style: 'background:' + s.bg }, s.m))));
+    drawPrev();
+    area.replaceChildren(...(mode === 'preset' ? [h('div', { class: 'muted' }, '選一張郵票'), swatches, prev, ta] : [h('div', { class: 'muted' }, '選一張圖片'), f, h('div', { class: 'muted' }, '圖片旁想加一句話也可以（可以不寫）'), ta, h('div', { class: 'muted' }, '選一張郵票'), swatches, prev]));
   };
-  ta.oninput = () => { if (mode === 'preset') prev.replaceChildren(cardFace(style, ta.value, '', true)); };
+  const drawPrev = () => {
+    const names = [...chosen.values()];
+    prev.replaceChildren(postcard({ style, text: ta.value, image: mode === 'image' ? img : '', from: ME.name, to: names.length === 1 ? names[0] : '', date: todayStr(), small: true }));
+  };
+  ta.oninput = drawPrev;
   // 收件人：搜尋姓名，點一下加入；組長可選整組，行政助理與會館負責人可選全會館
   const chips = h('div', { class: 'phr' }), res = h('div'), q = h('input', { type: 'text', placeholder: '輸入姓名搜尋，例如：王' });
   const dg = h('input', { type: 'checkbox' }), da = h('input', { type: 'checkbox' });
-  const drawChips = () => chips.replaceChildren(...[...chosen].map(([k, n]) => h('button', { class: 'fchip on', onclick: () => { chosen.delete(k); drawChips(); } }, n + ' ✕')));
+  const drawChips = () => { chips.replaceChildren(...[...chosen].map(([k, n]) => h('button', { class: 'fchip on', onclick: () => { chosen.delete(k); drawChips(); } }, n + ' ✕'))); drawPrev(); };
   let tm = 0;
   q.oninput = () => { clearTimeout(tm); const k = q.value.trim(); if (!k) return res.replaceChildren(); tm = setTimeout(async () => {
     const list = await api('searchPeople', k).catch(() => []);
