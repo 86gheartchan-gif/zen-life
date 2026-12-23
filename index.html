@@ -164,6 +164,14 @@ label.chk input{width:22px;height:22px;vertical-align:middle;margin-right:8px}
 .cardface.sm{padding:18px 14px}.cardface.sm .ct{font-size:21px}.cardface.sm .cm{font-size:28px}
 .swatch{width:54px;height:54px;border-radius:14px;border:3px solid transparent;font-size:24px}.swatch.on{border-color:var(--main2)}
 .cardrow{display:block;width:100%;text-align:left;color:var(--ink);position:relative}
+.cald.cls{box-shadow:inset 0 -5px 0 #5b8fc7}
+.cald .ev{position:absolute;left:5px;top:5px;width:9px;height:9px;border-radius:50%;background:#e08a1e}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}
+.calw{text-align:center;color:var(--sub);font-size:15px}
+.cald{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:18px;padding:0}
+.cald.sit{background:var(--main);color:#fff;border-color:var(--main)}
+.cald.today{outline:3px solid #e2b64a}
+.cald .fd{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:#d4472f}
 .forest{font-size:34px;word-break:break-all;line-height:1.5}
 </style>
 </head>
@@ -223,7 +231,7 @@ const READS = new Set(['getVideoCard', 'getSummary', 'listCare', 'getHomeHints',
   'listBoards', 'listBoardThreads', 'getClassDefs', 'getTodayCheckin', 'myMakeups', 'listMakeups', 'pendingMakeups',
   'myQuestions', 'receivedQuestions', 'getQuestion', 'questionBadge', 'getStreak', 'listMembers', 'getClassList', 'listJoinRequests',
   'pendingJoins', 'getAttendanceStatus',
-  'getSitInfo', 'listCalendarCards', 'getYearSummary', 'listVows', 'listQuotes', 'listTasks', 'todayTasks', 'taskWeek', 'groupMembers', 'myCards', 'sentCards', 'cardBadge']);
+  'getSitInfo', 'listCalendarCards', 'getYearSummary', 'getMonthMarks', 'listVows', 'listQuotes', 'listTasks', 'todayTasks', 'taskWeek', 'groupMembers', 'myCards', 'sentCards', 'cardBadge']);
 const RC = new Map(), RTTL = 45000;
 const rkey = (n, a) => n + '|' + JSON.stringify(a);
 function cget(k) { const e = RC.get(k); return e && Date.now() - e.t < RTTL ? JSON.parse(e.v) : undefined; }
@@ -384,11 +392,13 @@ async function calendar() {
   show(backBtn(), h('h1', null, '會館行事曆'), h('p', { class: 'sub' }, '讀取中…'));
   const [list, cards] = await Promise.all([api('getCalendar'), api('listCalendarCards').catch(() => [])]);
   const cls = { '開會通知': 'meet', '義工提醒': 'vol' };
-  const ev = e => h('div', { class: 'card' }, h('b', null, fmtMD(e.date) + ' ' + (e.time || '')), e.type && e.type !== '一般活動' ? h('span', { class: 'tag ' + cls[e.type] }, e.type) : null, h('div', null, e.title),
-    e.targets && e.targets.length ? h('div', { class: 'muted' }, '通知：' + e.targets.join('、')) : null);
+  const ev = e => { let on = !!e.joined; const jb = h('button', { class: 'btn small ' + (on ? '' : 'ghost') }, on ? '✓ 已加入我的月曆' : '＋ 加入我的月曆');
+    jb.onclick = async () => { try { on = await api('toggleJoinEvent', e.id); jb.textContent = on ? '✓ 已加入我的月曆' : '＋ 加入我的月曆'; jb.classList.toggle('ghost', !on); toast(on ? '已加入您的月曆' : '已取消'); } catch (x) {} };
+    return h('div', { class: 'card' }, h('b', null, fmtMD(e.date) + ' ' + (e.time || '')), e.type && e.type !== '一般活動' ? h('span', { class: 'tag ' + cls[e.type] }, e.type) : null, h('div', null, e.title),
+      e.targets && e.targets.length ? h('div', { class: 'muted' }, '通知：' + e.targets.join('、')) : null, jb); };
   show(backBtn(), h('h1', null, '會館行事曆'),
     cards.length ? [cards.map(c => [c.title ? h('h3', null, c.title) : null, h('img', { src: c.data, class: 'cardimg', style: 'margin-bottom:8px', onclick: () => zoomImg(c.data) })]), h('p', { class: 'muted center' }, '點圖片可以放大')] : null,
-    h('h2', null, '接下來的活動'),
+    h('h2', null, '接下來的活動'), h('p', { class: 'muted' }, '想參加的活動，按「加入我的月曆」，只有您自己看得到。'),
     list.length ? list.map(ev) : h('p', { class: 'sub' }, '目前沒有活動'));
 }
 function zoomImg(src) {
@@ -794,7 +804,7 @@ function go2finished(min, ok, needBell, up) {
     btn('回到禪修生活', () => { stack.length = 0; go(hub); }, 'ghost'));
   if (ok) api('getRandomVideo').then(v => {
     const b = document.getElementById('rvBox'); if (!b || !v) return;
-    b.replaceChildren(h('h2', null, '想多聽一段開示嗎？'), h('button', { class: 'vcard', onclick: () => openExternal(v.url) },
+    b.replaceChildren(h('h2', null, '想多聽一段開示嗎？'), h('button', { class: 'vcard', onclick: () => { openExternal(v.url); } },
       h('img', { src: v.thumb || 'video_fallback.jpg', alt: '', onerror: e => { e.target.onerror = null; e.target.src = 'video_fallback.jpg'; } }),
       h('div', null, h('div', { class: 'vt' }, '▶ 師父開示'), h('div', { class: 'vs' }, v.title || '點一下開啟 YouTube'))));
   }).catch(() => {});
@@ -811,19 +821,34 @@ async function forest() {
       h('div', { class: 'muted' }, '連續 30 天長成一棵樹，已長成 ' + s.trees + ' 棵')),
     h('div', { class: 'card' }, h('b', null, '徽章'), h('div', null, s.badges.length ? s.badges.map(b => '🏅' + b + '天').join('　') : '連續 3 天可得第一個徽章'))];
   const miss = s.missed;
-  if (miss.length) {
-    const sel = h('select', null, miss.map(d => h('option', { value: d }, fmtMD(d))));
-    const ta = h('textarea', { placeholder: '想分享的感受' });
-    const classDate = h('input', { type: 'date', value: todayStr() });
-    nodes.push(h('h2', null, '漏掉了？可以補打卡'), h('p', { class: 'muted' }, '只能補最近 7 天內漏掉的日子'),
-      sel,
-      h('div', { class: 'card' }, h('b', null, '用補課額度（目前 ' + s.credits + ' 個）'),
-        btn('用額度補打卡', async () => { await api('makeupCheckin', sel.value, '補課'); toast('已補打卡'); forest(); }, 'small'),
-        h('div', { class: 'muted' }, '多上了哪天的課？登記後就有一個額度'),
-        classDate, btn('登記補課', async () => { await api('registerMakeupClass', classDate.value); toast('已登記'); forest(); }, 'small')),
-      h('div', { class: 'card' }, h('b', null, '分享感受補打卡（這段連續還可以 ' + s.sharesLeft + ' 次）'), ta,
-        btn('分享並補打卡', async () => { await api('makeupCheckin', sel.value, '分享', ta.value); toast('已補打卡'); forest(); }, 'small')));
-  }
+  const box = h('div');
+  let sel = '', how = '';
+  const draw = () => {
+    const out = [];
+    if (miss.length) {
+      out.push(h('h2', null, '漏掉了？可以補打卡'),
+        h('p', { class: 'sub', style: 'text-align:left' }, '第 1 步：點選要補的那一天（最近 7 天內）'),
+        h('div', { class: 'row' }, miss.map(d => h('button', { class: 'btn small' + (d === sel ? '' : ' ghost'), style: 'flex:1 1 40%', onclick: () => { sel = d; how = ''; draw(); } }, fmtMD(d)))));
+      if (sel) {
+        const ta = h('textarea', { placeholder: '寫一句感受就好，例如：今天心裡很平靜' });
+        out.push(h('p', { class: 'sub', style: 'text-align:left;margin-top:16px' }, '第 2 步：怎麼補 ' + fmtMD(sel) + '？'),
+          s.credits > 0
+            ? btn('① 用補課額度（還有 ' + s.credits + ' 個）', async () => { await api('makeupCheckin', sel, '補課'); toast('已補打卡'); forest(); })
+            : h('div', { class: 'card muted' }, '① 補課額度：目前 0 個。要先預約補課，上完課、助理確認後才會有。'),
+          s.sharesLeft > 0
+            ? (how === 'share'
+              ? h('div', { class: 'card' }, h('b', null, '② 寫下一句感受'), ta, btn('送出並補打卡', async () => { await api('makeupCheckin', sel, '分享', ta.value); toast('已補打卡'); forest(); }))
+              : btn('② 寫一句感受（這段連續還可以 ' + s.sharesLeft + ' 次）', () => { how = 'share'; draw(); }, 'ghost'))
+            : h('div', { class: 'card muted' }, '② 寫感受補打卡：這段連續的次數用完了。'));
+      }
+    }
+    out.push(h('div', { class: 'card', style: 'margin-top:18px' }, h('b', null, '怎麼得到補課額度？'),
+      h('p', { class: 'muted' }, '先向會館預約補課；補課上完後，行政助理按下「補課成功」，就會多一個額度。'),
+      btn('去預約補課', () => go(makeupScreen), 'small ghost')));
+    box.replaceChildren(...out);
+  };
+  draw();
+  nodes.push(box);
   show(...nodes);
 }
 
@@ -933,7 +958,7 @@ async function sitrec(tab) {
       h('h2', null, '每個月'), h('div', { class: 'card' }, ms.map(m => h('div', { class: 'mbar' }, h('span', { class: 'ml' }, m.month + ' 月'),
         h('span', { class: 'mb' }, h('i', { style: 'width:' + Math.round(m.sitMinutes * 100 / mx) + '%' })), h('span', { class: 'mv' }, m.sitDays ? m.sitDays + ' 天' : '—'))))];
   }
-  show(backBtn(), h('h1', null, '禪定記錄'), tabs, body,
+  show(backBtn(), h('h1', null, '禪定記錄'), tabs, btn('📅 月曆：看我哪幾天有記錄', () => go(sitcal), 'ghost'), body,
     h('h2', null, '累積'), h('div', { class: 'card' }, row2('上課天數', st.totalClassDays), row2('禪定天數', st.totalSitDays), row2('禪定時間', st.totalSitMinutes + ' 分鐘')),
     btn('🤝 今天我關心了別人', () => go(care)));
 }
@@ -943,16 +968,59 @@ async function feelrec() {
   const n = st.feelCount || 0, tree = n >= 15 ? '🌳🌸' : n >= 7 ? '🌳' : n >= 3 ? '🌿' : n >= 1 ? '🌱' : '';
   const next = n >= 15 ? '' : n >= 7 ? 15 : n >= 3 ? 7 : n >= 1 ? 3 : 1;
   const delFeel = f => twoStepBtn('刪除', '確定刪除？無法復原。再按一次', () => api('deleteMyFeel', f.id).then(() => { toast('已刪除'); feelrec(); }));
+  const q = h('input', { type: 'text', placeholder: '🔍 搜尋我寫過的感想（輸入幾個字）' }), out = h('div'), cnt = h('div', { class: 'muted' });
+  const render = () => {
+    const k = q.value.trim(), list = k ? feels.filter(f => f.text.includes(k)) : feels;
+    cnt.textContent = k ? (list.length ? '找到 ' + list.length + ' 則' : '找不到包含「' + k + '」的感想') : '';
+    out.replaceChildren(...(list.length ? list.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text),
+      h('div', { class: 'row' }, btn('分享到討論區', () => go(shareFeel, f.text), 'small ghost'), delFeel(f)))) : [k ? null : h('p', { class: 'muted' }, '還沒有紀錄')]));
+  };
+  q.oninput = render; render();
   show(backBtn(), h('h1', null, '我的心得感想'),
     btn('寫今天的感想', () => go(ask, '感想')),
     h('div', { class: 'card center' }, h('div', { class: 'forest' }, tree || '🌰'), h('div', null, '感受樹：已寫 ', h('b', null, n), ' 篇感想'), next ? h('div', { class: 'muted' }, '再寫 ' + (next - n) + ' 篇會長大') : h('div', { class: 'muted' }, '已經開花了')),
     rv.items && rv.items.length ? [h('h2', null, rv.kind === 'month' ? '一個月前的您' : '以前的您'), rv.items.map(f => h('div', { class: 'card done' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text)))] : null,
     btn('值得紀念的一刻', () => go(milestones), 'ghost'),
-    h('h2', null, '我的感想'),
-    feels.length ? feels.map(f => h('div', { class: 'card' }, h('div', { class: 'muted' }, f.date), h('div', { style: 'white-space:pre-wrap' }, f.text),
-      h('div', { class: 'row' }, btn('分享到討論區', () => go(shareFeel, f.text), 'small ghost'), delFeel(f)))) : h('p', { class: 'muted' }, '還沒有紀錄'));
+    h('h2', null, '我的感想'), feels.length ? [q, cnt] : null, out);
 }
-
+// ───────── 月曆：哪天有禪定、哪天寫了感想 ─────────
+async function sitcal(ym) {
+  show(...LOADING('我的月曆'));
+  const d = await api('getMonthMarks', ym || '');
+  const [Y, M] = d.month.split('-').map(Number), first = new Date(Y, M - 1, 1).getDay(), last = new Date(Y, M, 0).getDate();
+  const by = {}; d.days.forEach(x => { by[x.date] = x; });
+  const cdays = {}; (d.classDays || []).forEach(x => { cdays[x.date] = x.labels; });
+  const evByDay = {}; (d.events || []).forEach(x => { (evByDay[x.date] = evByDay[x.date] || []).push(x); });
+  const shift = k => { const t = new Date(Y, M - 1 + k, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
+  const detail = h('div');
+  const showDay = (ds, x) => detail.replaceChildren(h('div', { class: 'card' }, h('b', null, fmtMD(ds)),
+    (cdays[ds] || []).map(t => h('div', null, '📖 上課：' + t)), (evByDay[ds] || []).map(e => h('div', null, '📌 活動：' + e.title + (e.time ? ' ' + e.time : ''))),
+    x ? [x.sit ? h('div', null, '🧘 禪定 ' + (x.sitMin ? x.sitMin + ' 分鐘' : '（已打卡）')) : null, ...x.feels.map(t => h('div', { style: 'white-space:pre-wrap;margin-top:6px' }, '📝 ' + t))] : (cdays[ds] || (evByDay[ds] || []).length ? null : h('div', { class: 'muted' }, '這天沒有紀錄'))));
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push(h('div', { class: 'cal0' }));
+  for (let day = 1; day <= last; day++) {
+    const ds = d.month + '-' + String(day).padStart(2, '0'), x = by[ds];
+    const cl = cdays[ds], evs = evByDay[ds] || [];
+    const c = h('button', { class: 'cald' + (x && x.sit ? ' sit' : '') + (cl ? ' cls' : '') + (ds === d.today ? ' today' : ''), onclick: () => showDay(ds, x) }, String(day), x && x.feels.length ? h('i', { class: 'fd' }) : null, evs.length ? h('i', { class: 'ev' }) : null);
+    cells.push(c);
+  }
+  const sitDays = d.days.filter(x => x.sit).length, feelDays = d.days.filter(x => x.feels.length).length;
+  show(backBtn(), h('h1', null, '我的月曆'),
+    h('div', { style: 'display:flex;align-items:center;gap:8px;margin:8px 0' }, h('button', { class: 'btn ghost', style: 'flex:1;margin:0;padding:12px 4px', onclick: () => sitcal(shift(-1)) }, '‹ 上月'), h('b', { class: 'center', style: 'flex:1.6;font-size:21px' }, Y + ' 年 ' + M + ' 月'), h('button', { class: 'btn ghost', style: 'flex:1;margin:0;padding:12px 4px', onclick: () => sitcal(shift(1)) }, '下月 ›')),
+    h('div', { class: 'calg' }, ['日', '一', '二', '三', '四', '五', '六'].map(w => h('div', { class: 'calw' }, w)), cells),
+    h('p', { class: 'muted center' }, '綠色＝有禪定　紅點＝有寫感想　藍色底線＝上課日　橘點＝我加入的活動。點日期看內容'),
+    h('p', { class: 'center' }, '這個月禪定 ', h('b', null, sitDays), ' 天，寫感想 ', h('b', null, feelDays), ' 天'), detail,
+    (ME.classesAllowed || []).length > 1 ? btn('選我要上哪幾堂課', () => go(classPick), 'ghost') : null,
+    btn('看會館活動，加入我的月曆', () => go(calendar), 'ghost'));
+}
+function classPick() {
+  const allowed = CLASS_DEF.filter(c => (ME.classesAllowed || []).includes(c.id));
+  const cur = ME.classes || [];
+  const box = h('div', null, checks(allowed.map(c => ({ value: c.id, label: c.type + ' ' + c.label })), 'cp'));
+  box.querySelectorAll('input').forEach(i => { i.checked = cur.includes(i.value); });
+  show(backBtn(), h('h1', null, '我要上哪幾堂課'), h('p', { class: 'sub' }, '會館幫您勾選了下面這些班別，請勾選您自己要去上的時段。都不勾，就是全部。'), box,
+    btn('儲存', async () => { const v = picked(box, 'cp'); await api('setMyClasses', v); ME.classes = v.length ? v : (ME.classesAllowed || []); saveMe(); toast('已儲存'); back(); }));
+}
 // ───────── 每日功課 ─────────
 const DOWN = ['', '一', '二', '三', '四', '五', '六', '日'];
 const dayLabel = days => days && days.length ? days.map(d => '週' + DOWN[d]).join('、') : '每天';
@@ -1011,10 +1079,10 @@ async function vows(showDone) {
   const cd = h('input', { type: 'text', placeholder: '做到什麼就算圓滿？（可以不填）', maxlength: '100' });
   const card = (x, done) => h('div', { class: 'card' + (done ? ' done2' : '') }, h('div', { style: 'font-size:21px;font-weight:600;white-space:pre-wrap' }, x.text),
     x.cond ? h('div', { class: 'muted' }, '做到：' + x.cond) : null, h('div', { class: 'muted' }, done ? '發願 ' + x.date + '　圓滿 ' + x.doneDate : '發願 ' + x.date),
-    h('div', { class: 'row' }, done
-      ? [btn('改回持續中', async () => { await api('reopenVow', x.id); toast('已改回'); vows(true); }, 'small ghost'), twoStepBtn('刪除', '確定刪除？再按一次', async () => { await api('deleteVow', x.id); toast('已刪除'); vows(true); })]
-      : [btn('🙏 圓滿了', async () => { const r = await api('completeVow', x.id); go(vowDone, x.text, r.quote); }, 'small'), btn('修改', () => go(vowEdit, x), 'small ghost'),
-        twoStepBtn('刪除', '確定刪除？再按一次', async () => { await api('deleteVow', x.id); toast('已刪除'); vows(); })]));
+    done
+      ? h('div', { class: 'row' }, btn('改回持續中', async () => { await api('reopenVow', x.id); toast('已改回'); vows(true); }, 'ghost'), twoStepBtn('刪除', '確定刪除？再按一次', async () => { await api('deleteVow', x.id); toast('已刪除'); vows(true); }))
+      : [btn('🙏 圓滿了', async () => { const r = await api('completeVow', x.id); go(vowDone, x.text, r.quote); }),
+        h('div', { class: 'row' }, btn('修改', () => go(vowEdit, x), 'ghost'), twoStepBtn('刪除', '確定刪除？再按一次', async () => { await api('deleteVow', x.id); toast('已刪除'); vows(); }))]);
   const doneBox = h('div', { style: showDone ? '' : 'display:none' }, v.done.map(x => card(x, true)));
   const tog = h('button', { class: 'linkbtn', onclick: () => { doneBox.style.display = doneBox.style.display === 'none' ? 'block' : 'none'; } }, '已圓滿（' + v.done.length + '）　看／收起');
   show(backBtn(), h('h1', null, '我的願力'), h('p', { class: 'sub' }, '只有您自己看得到，沒有期限，也不會有提醒'),
@@ -1642,7 +1710,7 @@ async function adminMakeups() {
         h('div', null, '希望：' + fmtMD(x.wantDate) + ' ' + x.wantTime), x.note ? h('div', { class: 'muted' }, x.note) : null,
         h('div', { class: 'muted' }, '安排的日期與時間'), d, tm,
         btn('確認安排', async () => { if (!d.value || !tm.value) return toast('請選日期和開始時間'); await api('confirmMakeup', x.id, d.value, tm.value); toast('已安排，已記下'); adminMakeups(); }, 'small'),
-        x.status === '已安排' ? btn('已完成補課', async () => { await api('completeMakeup', x.id); toast('已記錄上課'); adminMakeups(); }, 'small ghost') : null,
+        x.status === '已安排' ? btn('補課成功（給 1 個額度）', async () => { await api('completeMakeup', x.id); toast('已記錄，對方多了 1 個補打卡額度'); adminMakeups(); }, 'small') : null,
         btn('取消', async () => { await api('cancelMakeup', x.id); toast('已取消'); adminMakeups(); }, 'small ghost'));
     }) : h('p', { class: 'sub' }, '目前沒有等待安排的預約'));
 }
