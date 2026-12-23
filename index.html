@@ -392,13 +392,11 @@ async function calendar() {
   show(backBtn(), h('h1', null, '會館行事曆'), h('p', { class: 'sub' }, '讀取中…'));
   const [list, cards] = await Promise.all([api('getCalendar'), api('listCalendarCards').catch(() => [])]);
   const cls = { '開會通知': 'meet', '義工提醒': 'vol' };
-  const ev = e => { let on = !!e.joined; const jb = h('button', { class: 'btn small ' + (on ? '' : 'ghost') }, on ? '✓ 已加入我的月曆' : '＋ 加入我的月曆');
-    jb.onclick = async () => { try { on = await api('toggleJoinEvent', e.id); jb.textContent = on ? '✓ 已加入我的月曆' : '＋ 加入我的月曆'; jb.classList.toggle('ghost', !on); toast(on ? '已加入您的月曆' : '已取消'); } catch (x) {} };
-    return h('div', { class: 'card' }, h('b', null, fmtMD(e.date) + ' ' + (e.time || '')), e.type && e.type !== '一般活動' ? h('span', { class: 'tag ' + cls[e.type] }, e.type) : null, h('div', null, e.title),
-      e.targets && e.targets.length ? h('div', { class: 'muted' }, '通知：' + e.targets.join('、')) : null, jb); };
+  const ev = e => h('div', { class: 'card' }, h('b', null, fmtMD(e.date) + ' ' + (e.time || '')), e.type && e.type !== '一般活動' ? h('span', { class: 'tag ' + cls[e.type] }, e.type) : null, h('div', null, e.title),
+    e.targets && e.targets.length ? h('div', { class: 'muted' }, '通知：' + e.targets.join('、')) : null);
   show(backBtn(), h('h1', null, '會館行事曆'),
     cards.length ? [cards.map(c => [c.title ? h('h3', null, c.title) : null, h('img', { src: c.data, class: 'cardimg', style: 'margin-bottom:8px', onclick: () => zoomImg(c.data) })]), h('p', { class: 'muted center' }, '點圖片可以放大')] : null,
-    h('h2', null, '接下來的活動'), h('p', { class: 'muted' }, '想參加的活動，按「加入我的月曆」，只有您自己看得到。'),
+    h('h2', null, '接下來的活動'),
     list.length ? list.map(ev) : h('p', { class: 'sub' }, '目前沒有活動'));
 }
 function zoomImg(src) {
@@ -467,6 +465,7 @@ async function classes(leaveMsg) {
     h('h3', null, '我的班'),
     types.map(t => h('div', { class: 'band ' + (TYPE_COLOR[t] || 'c0') }, h('div', { class: 'bt' }, t),
       mine.filter(c => c.type === t).map(c => h('span', { class: 'chip' }, c.label)))),
+    (ME.classesAllowed || []).length > 1 ? btn('選我要上哪幾堂課', () => go(classPick), 'small ghost') : null,
     makeup.length ? h('div', { class: 'muted', style: 'margin:10px 0' }, '可以補課的時間（同班型）：' + makeup.map(c => c.label).join('、')) : null,
     h('h2', null, '請假'),
     opts.length ? [h('p', { class: 'sub' }, '如果要請假，請選擇哪一天'), sel,
@@ -928,7 +927,7 @@ const LOADING = t => [h('h1', null, t), h('p', { class: 'sub' }, '讀取中…')
 function life() {
   const big = (text, fn) => h('button', { class: 'btn3d mid', onclick: fn }, text);
   show(h('h1', null, '我的生活'), h('p', { class: 'sub' }, '這裡的內容，只有您自己看得到'),
-    big('我的月曆', () => go(sitcal)),
+    big('我的禪定日記', () => go(sitcal)),
     big('每日功課', () => go(tasksScreen)),
     big('禪定記錄', () => go(sitrec)),
     big('想要接引的人', () => go(guide)),
@@ -959,7 +958,7 @@ async function sitrec(tab) {
       h('h2', null, '每個月'), h('div', { class: 'card' }, ms.map(m => h('div', { class: 'mbar' }, h('span', { class: 'ml' }, m.month + ' 月'),
         h('span', { class: 'mb' }, h('i', { style: 'width:' + Math.round(m.sitMinutes * 100 / mx) + '%' })), h('span', { class: 'mv' }, m.sitDays ? m.sitDays + ' 天' : '—'))))];
   }
-  show(backBtn(), h('h1', null, '禪定記錄'), tabs, btn('📅 月曆：看我哪幾天有記錄', () => go(sitcal), 'ghost'), body,
+  show(backBtn(), h('h1', null, '禪定記錄'), tabs, body,
     h('h2', null, '累積'), h('div', { class: 'card' }, row2('上課天數', st.totalClassDays), row2('禪定天數', st.totalSitDays), row2('禪定時間', st.totalSitMinutes + ' 分鐘')),
     btn('🤝 今天我關心了別人', () => go(care)));
 }
@@ -986,33 +985,27 @@ async function feelrec() {
 }
 // ───────── 月曆：哪天有禪定、哪天寫了感想 ─────────
 async function sitcal(ym) {
-  show(...LOADING('我的月曆'));
+  show(...LOADING('我的禪定日記'));
   const d = await api('getMonthMarks', ym || '');
   const [Y, M] = d.month.split('-').map(Number), first = new Date(Y, M - 1, 1).getDay(), last = new Date(Y, M, 0).getDate();
   const by = {}; d.days.forEach(x => { by[x.date] = x; });
-  const cdays = {}; (d.classDays || []).forEach(x => { cdays[x.date] = x.labels; });
-  const evByDay = {}; (d.events || []).forEach(x => { (evByDay[x.date] = evByDay[x.date] || []).push(x); });
   const shift = k => { const t = new Date(Y, M - 1 + k, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
   const detail = h('div');
   const showDay = (ds, x) => detail.replaceChildren(h('div', { class: 'card' }, h('b', null, fmtMD(ds)),
-    (cdays[ds] || []).map(t => h('div', null, '📖 上課：' + t)), (evByDay[ds] || []).map(e => h('div', null, '📌 活動：' + e.title + (e.time ? ' ' + e.time : ''))),
-    x ? [x.sit ? h('div', null, '🧘 禪定 ' + (x.sitMin ? x.sitMin + ' 分鐘' : '（已打卡）')) : null, ...x.feels.map(t => h('div', { style: 'white-space:pre-wrap;margin-top:6px' }, '📝 ' + t))] : (cdays[ds] || (evByDay[ds] || []).length ? null : h('div', { class: 'muted' }, '這天沒有紀錄'))));
+    x ? [x.sit ? h('div', null, '🧘 禪定 ' + (x.sitMin ? x.sitMin + ' 分鐘' : '（已打卡）')) : null, ...x.feels.map(t => h('div', { style: 'white-space:pre-wrap;margin-top:6px' }, '📝 ' + t))] : h('div', { class: 'muted' }, '這天沒有紀錄')));
   const cells = [];
   for (let i = 0; i < first; i++) cells.push(h('div', { class: 'cal0' }));
   for (let day = 1; day <= last; day++) {
     const ds = d.month + '-' + String(day).padStart(2, '0'), x = by[ds];
-    const cl = cdays[ds], evs = evByDay[ds] || [];
-    const c = h('button', { class: 'cald' + (x && x.sit ? ' sit' : '') + (cl ? ' cls' : '') + (ds === d.today ? ' today' : ''), onclick: () => showDay(ds, x) }, String(day), x && x.feels.length ? h('i', { class: 'fd' }) : null, evs.length ? h('i', { class: 'ev' }) : null);
+    const c = h('button', { class: 'cald' + (x && x.sit ? ' sit' : '') + (ds === d.today ? ' today' : ''), onclick: () => showDay(ds, x) }, String(day), x && x.feels.length ? h('i', { class: 'fd' }) : null);
     cells.push(c);
   }
   const sitDays = d.days.filter(x => x.sit).length, feelDays = d.days.filter(x => x.feels.length).length;
-  show(backBtn(), h('h1', null, '我的月曆'),
+  show(backBtn(), h('h1', null, '我的禪定日記'),
     h('div', { style: 'display:flex;align-items:center;gap:8px;margin:8px 0' }, h('button', { class: 'btn ghost', style: 'flex:1;margin:0;padding:12px 4px', onclick: () => sitcal(shift(-1)) }, '‹ 上月'), h('b', { class: 'center', style: 'flex:1.6;font-size:21px' }, Y + ' 年 ' + M + ' 月'), h('button', { class: 'btn ghost', style: 'flex:1;margin:0;padding:12px 4px', onclick: () => sitcal(shift(1)) }, '下月 ›')),
     h('div', { class: 'calg' }, ['日', '一', '二', '三', '四', '五', '六'].map(w => h('div', { class: 'calw' }, w)), cells),
-    h('p', { class: 'muted center' }, '綠色＝有禪定　紅點＝有寫感想　藍色底線＝上課日　橘點＝我加入的活動。點日期看內容'),
-    h('p', { class: 'center' }, '這個月禪定 ', h('b', null, sitDays), ' 天，寫感想 ', h('b', null, feelDays), ' 天'), detail,
-    (ME.classesAllowed || []).length > 1 ? btn('選我要上哪幾堂課', () => go(classPick), 'ghost') : null,
-    btn('看會館活動，加入我的月曆', () => go(calendar), 'ghost'));
+    h('p', { class: 'muted center' }, '綠色＝有禪定　紅點＝有寫感想。點日期看內容'),
+    h('p', { class: 'center' }, '這個月禪定 ', h('b', null, sitDays), ' 天，寫感想 ', h('b', null, feelDays), ' 天'), detail);
 }
 function classPick() {
   const allowed = CLASS_DEF.filter(c => (ME.classesAllowed || []).includes(c.id));
