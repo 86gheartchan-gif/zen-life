@@ -928,6 +928,7 @@ const LOADING = t => [h('h1', null, t), h('p', { class: 'sub' }, '讀取中…')
 function life() {
   const big = (text, fn) => h('button', { class: 'btn3d mid', onclick: fn }, text);
   show(h('h1', null, '我的生活'), h('p', { class: 'sub' }, '這裡的內容，只有您自己看得到'),
+    big('我的月曆', () => go(sitcal)),
     big('每日功課', () => go(tasksScreen)),
     big('禪定記錄', () => go(sitrec)),
     big('想要接引的人', () => go(guide)),
