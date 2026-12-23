@@ -859,7 +859,9 @@ async function forest() {
 const Q_ROLES = ['組長', '行政助理', '會館負責人'];
 async function ask(note) {
   show(h('h1', null, '禪修感受或提問'), h('p', { class: 'sub' }, '讀取中…'));
-  const [mine, hs] = await Promise.all([api('myQuestions').catch(() => []), api('getHomeHints').catch(() => ({}))]);
+  const canRecv = has('組長') || has('會館負責人') || has('行政助理');
+  const [mine, hs, got] = await Promise.all([api('myQuestions').catch(() => []), api('getHomeHints').catch(() => ({})), canRecv ? api('receivedQuestions').catch(() => []) : []]);
+  const waiting = got.filter(x => x.unanswered).length;
   const kind = h('select', null, h('option', { value: '提問' }, '提問'), h('option', { value: '感想' }, '禪修感受（只有自己看得到）'));
   const ta = h('textarea', { placeholder: '我想要問' });
   const tg = h('div', null, h('div', { class: 'muted' }, '要問誰？（可複選）'), checks(Q_ROLES, 'qt'));
@@ -867,7 +869,10 @@ async function ask(note) {
   const shareBox = h('div', null);
   kind.onchange = () => { const f = kind.value === '感想'; tg.style.display = f ? 'none' : 'block'; chips.style.display = f ? 'flex' : 'none'; ta.placeholder = f ? '寫下今天的感受，點上面的短句也可以' : '我想要問'; };
   if (note === '感想') { kind.value = '感想'; kind.onchange(); note = null; }
-  show(h('h1', null, '禪修感受或提問'), hs.question ? h('div', { class: 'card done' }, '🌿 本週一問：' + hs.question.text) : null, kind, chips, ta, tg,
+  show(h('h1', null, '禪修感受或提問'),
+    canRecv ? h('div', { class: 'card' }, h('b', null, '師兄姐問您的問題'), h('div', { class: waiting ? '' : 'muted' }, waiting ? '有 ' + waiting + ' 則還沒回覆' : '目前沒有等您回覆的'),
+      btn(waiting ? '去看並回覆' : '看收到的提問', () => go(received), waiting ? '' : 'ghost')) : null,
+    hs.question ? h('div', { class: 'card done' }, '🌿 本週一問：' + hs.question.text) : null, kind, chips, ta, tg,
     btn('送出', async () => {
       if (!ta.value.trim()) return toast('還沒有寫內容');
       if (kind.value === '感想') { const tx = ta.value.trim(); await api('saveRecord', '感想', tx); toast('已記下，謝謝'); ta.value = ''; shareBox.replaceChildren(h('div', { class: 'band done' }, '✓ 已儲存'), btn('分享到討論區（可匿名）', () => go(shareFeel, tx), 'ghost')); return; }
